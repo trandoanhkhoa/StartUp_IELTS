@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -8,12 +9,10 @@ import {
   Fade,
   FormControl,
   Grid,
-  IconButton,
   InputAdornment,
   MenuItem,
   Select,
   Stack,
-  Switch,
   Tab,
   Tabs,
   Table,
@@ -22,7 +21,6 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Tooltip,
   Typography,
   Checkbox,
 } from "@mui/material";
@@ -31,6 +29,9 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
 import RestartAltRoundedIcon from "@mui/icons-material/RestartAltRounded";
 import DoneAllRoundedIcon from "@mui/icons-material/DoneAllRounded";
+
+import api from "@/api/axiosClient.jsx";
+import { adminLmsApi } from "@/api/adminLmsApi.js";
 
 const ui = {
   primary: "#0EA5E9",
@@ -60,16 +61,16 @@ function LinearCard({ children, sx }) {
   );
 }
 
-const ACTIONS = ["view", "create", "edit", "delete"];
+const roles = ["Teacher", "Student"];
 
 const PERMISSION_GROUPS = [
   {
     group: "Classes",
     items: [
-      { key: "classes.view", label: "Xem lớp học" },
+      { key: "classes.view", label: "Xem danh sách lớp học" },
       { key: "classes.create", label: "Thêm lớp học" },
       { key: "classes.edit", label: "Sửa lớp học" },
-      { key: "classes.delete", label: "Xóa lớp học" },
+      { key: "classes.delete", label: "Lưu trữ lớp học" },
     ],
   },
   {
@@ -77,7 +78,7 @@ const PERMISSION_GROUPS = [
     items: [
       { key: "students.view", label: "Xem học sinh" },
       { key: "students.create", label: "Thêm học sinh" },
-      { key: "students.edit", label: "Sửa học sinh" },
+      { key: "students.edit", label: "Thêm hoặc gỡ thành viên lớp" },
       { key: "students.delete", label: "Xóa học sinh" },
       { key: "students.changeClass", label: "Đổi lớp học sinh" },
     ],
@@ -94,21 +95,15 @@ const PERMISSION_GROUPS = [
   {
     group: "Writing / Band",
     items: [
-      { key: "writing.view", label: "Xem bài viết" },
-      { key: "writing.grade", label: "Chấm điểm bài viết" },
-      { key: "writing.feedback", label: "Gửi feedback" },
+      { key: "writing.view", label: "Xem lịch sử và kết quả Writing cá nhân" },
+      { key: "writing.grade", label: "Yêu cầu chấm Writing bằng AI" },
+      { key: "writing.feedback", label: "Gửi nhận xét cho học sinh" },
       { key: "band.manage", label: "Quản lý band scores" },
     ],
   },
 ];
 
-function buildPermissionMapFromKeys(keys = []) {
-  const map = {};
-  keys.forEach((k) => (map[k] = true));
-  return map;
-}
-
-function PermissionRow({ label, value, onChange }) {
+function PermissionRow({ label, value, onChange, disabled }) {
   return (
     <TableRow
       hover
@@ -121,6 +116,8 @@ function PermissionRow({ label, value, onChange }) {
       <TableCell align="center">
         <Checkbox
           checked={Boolean(value)}
+          disabled={disabled}
+          slotProps={{ input: { "aria-label": label } }}
           onChange={(e) => onChange(e.target.checked)}
         />
       </TableCell>
@@ -133,19 +130,12 @@ function PermissionMatrix({
   description,
   permissions,
   setPermissions,
-  showBulkHeader = true,
+  supported,
+  disabled,
 }) {
-  const allKeys = React.useMemo(() => {
-    const keys = [];
-    PERMISSION_GROUPS.forEach((g) => g.items.forEach((i) => keys.push(i.key)));
-    return keys;
-  }, []);
-
-  const setAll = (checked) => {
-    const next = { ...permissions };
-    allKeys.forEach((k) => (next[k] = checked));
-    setPermissions(next);
-  };
+  const allKeys = Object.keys(supported);
+  const setAll = (checked) =>
+    setPermissions(Object.fromEntries(allKeys.map((key) => [key, checked])));
 
   const countEnabled = allKeys.filter((k) => permissions[k]).length;
 
@@ -182,7 +172,7 @@ function PermissionMatrix({
 
       <Divider sx={{ borderColor: ui.border }} />
 
-      {showBulkHeader && (
+      {allKeys.length > 0 && (
         <>
           <Box sx={{ px: 3, py: 1.5 }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -193,6 +183,7 @@ function PermissionMatrix({
               </Typography>
               <Button
                 size="small"
+                disabled={disabled}
                 onClick={() => setAll(true)}
                 sx={{ fontWeight: 950, borderRadius: 3 }}
               >
@@ -200,6 +191,7 @@ function PermissionMatrix({
               </Button>
               <Button
                 size="small"
+                disabled={disabled}
                 onClick={() => setAll(false)}
                 sx={{ fontWeight: 950, borderRadius: 3 }}
               >
@@ -243,6 +235,7 @@ function PermissionMatrix({
                 <PermissionRow
                   key={item.key}
                   label={item.label}
+                  disabled={disabled || !Object.hasOwn(supported, item.key)}
                   value={permissions[item.key]}
                   onChange={(checked) =>
                     setPermissions((prev) => ({ ...prev, [item.key]: checked }))
@@ -263,7 +256,7 @@ function PermissionMatrix({
  * - true: allow
  * - false: deny
  */
-function TriStateCheckbox({ value, onChange }) {
+function TriStateCheckbox({ value, onChange, label, disabled }) {
   const checked = value === true;
   const indeterminate = value === null;
 
@@ -271,6 +264,8 @@ function TriStateCheckbox({ value, onChange }) {
     <Checkbox
       checked={checked}
       indeterminate={indeterminate}
+      disabled={disabled}
+      slotProps={{ input: { "aria-label": label, "aria-checked": indeterminate ? "mixed" : checked } }}
       onClick={() => {
         // cycle: inherit(null) -> allow(true) -> deny(false) -> inherit(null)
         if (value === null) onChange(true);
@@ -282,93 +277,92 @@ function TriStateCheckbox({ value, onChange }) {
 }
 
 export default function PermissionsPage() {
-  // ===== Role-based permissions =====
   const [tab, setTab] = React.useState(0);
-  const [role, setRole] = React.useState("teacher");
-
-  const [rolePermissions, setRolePermissions] = React.useState({
-    teacher: buildPermissionMapFromKeys([
-      "classes.view",
-      "students.view",
-      "students.edit",
-      "writing.view",
-      "writing.grade",
-      "writing.feedback",
-    ]),
-    student: buildPermissionMapFromKeys(["writing.view"]),
-  });
-
-  // ===== Per-user overrides =====
-  const users = React.useMemo(
-    () => [
-      {
-        id: "t1",
-        type: "teacher",
-        name: "Nguyễn Minh Anh",
-        email: "minhanh@gmail.com",
-      },
-      {
-        id: "t2",
-        type: "teacher",
-        name: "Trần Quốc Bảo",
-        email: "bao@gmail.com",
-      },
-      { id: "s1", type: "student", name: "Nguyễn Văn A", email: "a@gmail.com" },
-      { id: "s2", type: "student", name: "Trần Thị B", email: "b@gmail.com" },
-    ],
-    [],
-  );
-
+  const [role, setRole] = React.useState("Teacher");
+  const [savedRoles, setSavedRoles] = React.useState({});
+  const [rolePermissions, setRolePermissions] = React.useState({});
+  const [users, setUsers] = React.useState([]);
   const [qUser, setQUser] = React.useState("");
-  const [selectedUserId, setSelectedUserId] = React.useState(users[0].id);
+  const [selectedUserId, setSelectedUserId] = React.useState("");
+  const [overrides, setOverrides] = React.useState({});
+  const [notice, setNotice] = React.useState(null);
+  const [saving, setSaving] = React.useState(false);
+  const [reload, setReload] = React.useState(0);
 
-  // overrides: { [userId]: { [permissionKey]: null|true|false } }
-  const [overrides, setOverrides] = React.useState({
-    t1: {
-      "classes.view": true,
-      "teachers.delete": false, // deny
-      "band.manage": null, // inherit
-    },
-  });
+  React.useEffect(() => {
+    const request = new AbortController();
+    Promise.all([
+      api.get("/admin/permissions/roles", { signal: request.signal }),
+      ...roles.map((type) => adminLmsApi.accounts(type, request.signal)),
+    ]).then(([permissions, ...accounts]) => {
+      if (request.signal.aborted) return;
+      setSavedRoles(permissions.data);
+      setRolePermissions(permissions.data);
+      setUsers(accounts.flatMap(({ data }, index) =>
+        data.map((account) => ({ ...account, type: roles[index] }))));
+    }).catch(() => {
+      if (!request.signal.aborted) {
+        setNotice({ severity: "error", text: "Không tải được dữ liệu phân quyền.", retry: true });
+      }
+    });
+    return () => request.abort();
+  }, [reload]);
 
-  const selectedUser = users.find((u) => u.id === selectedUserId);
+  const currentOverrides = overrides[selectedUserId];
+  const loadedOverrides = currentOverrides !== undefined;
+  React.useEffect(() => {
+    if (!selectedUserId || loadedOverrides) return;
+    const request = new AbortController();
+    api.get(`/admin/permissions/users/${selectedUserId}`, { signal: request.signal })
+      .then(({ data }) => {
+        if (!request.signal.aborted) {
+          setOverrides((previous) => ({ ...previous, [selectedUserId]: data }));
+        }
+      }).catch(() => {
+        if (!request.signal.aborted) {
+          setNotice({ severity: "error", text: "Không tải được quyền của tài khoản.", retry: true });
+        }
+      });
+    return () => request.abort();
+  }, [selectedUserId, loadedOverrides, reload]);
 
-  const filteredUsers = users.filter((u) => {
-    const k = qUser.toLowerCase();
-    return (
-      !qUser ||
-      u.name.toLowerCase().includes(k) ||
-      u.email.toLowerCase().includes(k)
-    );
-  });
+  const selectedUser = users.find((user) => user.id === selectedUserId);
+  const search = qUser.trim().toLowerCase();
+  const filteredUsers = users.filter(({ name, email }) =>
+    [name, email].some((value) => value?.toLowerCase().includes(search)));
 
-  const currentRolePerms = rolePermissions[role] || {};
+  const currentRolePerms = rolePermissions[role] ?? {};
   const setCurrentRolePerms = (next) => {
-    setRolePermissions((prev) => ({ ...prev, [role]: next }));
+    setRolePermissions((previous) => ({
+      ...previous,
+      [role]: typeof next === "function" ? next(previous[role]) : next,
+    }));
   };
-
-  const currentOverrides = overrides[selectedUserId] || {};
-  const setCurrentOverrides = (next) => {
-    setOverrides((prev) => ({ ...prev, [selectedUserId]: next }));
-  };
-
-  const resetRole = () => {
-    // demo reset
-    setRolePermissions((prev) => ({
-      ...prev,
-      [role]: {},
+  const setCurrentOverrides = (update) => {
+    setOverrides((previous) => ({
+      ...previous,
+      [selectedUserId]: update(previous[selectedUserId]),
     }));
   };
 
-  const saveRole = () => {
-    console.log("SAVE ROLE PERMISSIONS", role, currentRolePerms);
-    alert("Đã lưu phân quyền theo role (demo).");
+  const save = async (path, values, onSaved) => {
+    setSaving(true);
+    setNotice(null);
+    try {
+      await api.put(path, values);
+      onSaved?.();
+      setNotice({ severity: "success", text: "Đã lưu phân quyền." });
+    } catch {
+      setNotice({ severity: "error", text: "Không lưu được phân quyền. Vui lòng thử lại." });
+    } finally {
+      setSaving(false);
+    }
   };
-
-  const saveOverrides = () => {
-    console.log("SAVE OVERRIDES", selectedUserId, currentOverrides);
-    alert("Đã lưu override theo user (demo).");
-  };
+  const saveRole = () => save(`/admin/permissions/roles/${role}`, currentRolePerms,
+    () => setSavedRoles((previous) => ({ ...previous, [role]: currentRolePerms })));
+  const saveOverrides = () => save(`/admin/permissions/users/${selectedUserId}`,
+    Object.fromEntries(Object.entries(currentOverrides)
+      .filter(([key]) => Object.hasOwn(savedRoles[selectedUser.type], key))));
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: ui.bg, py: { xs: 3, md: 5 } }}>
@@ -412,6 +406,21 @@ export default function PermissionsPage() {
               </Tabs>
             </LinearCard>
 
+            {notice && (
+              <Alert severity={notice.severity} sx={{ mb: 2 }}
+                action={notice.retry && (
+                  <Button color="inherit" onClick={() => {
+                    setNotice(null);
+                    setReload((previous) => previous + 1);
+                  }}>Thử lại</Button>
+                )}>
+                {notice.text}
+              </Alert>
+            )}
+            <Typography sx={{ mb: 2 }} color="text.secondary">
+              Các quyền bị mờ chưa có thao tác tương ứng cho vai trò đang chọn.
+            </Typography>
+
             {/* Content */}
             {tab === 0 && (
               <Stack spacing={2}>
@@ -437,8 +446,8 @@ export default function PermissionsPage() {
                             onChange={(e) => setRole(e.target.value)}
                             sx={{ borderRadius: 3, bgcolor: "#fff" }}
                           >
-                            <MenuItem value="teacher">Teacher</MenuItem>
-                            <MenuItem value="student">Student</MenuItem>
+                            <MenuItem value="Teacher">Teacher</MenuItem>
+                            <MenuItem value="Student">Student</MenuItem>
                           </Select>
                         </FormControl>
                       </Grid>
@@ -455,14 +464,16 @@ export default function PermissionsPage() {
                     >
                       <Button
                         startIcon={<RestartAltRoundedIcon />}
-                        onClick={resetRole}
+                        disabled={saving || !savedRoles[role]}
+                        onClick={() => setCurrentRolePerms(savedRoles[role])}
                         sx={{ fontWeight: 1000, borderRadius: 3 }}
                       >
-                        Reset
+                        Hoàn tác
                       </Button>
                       <Button
                         variant="contained"
                         startIcon={<SaveRoundedIcon />}
+                        disabled={saving || !savedRoles[role]}
                         onClick={saveRole}
                         sx={{
                           fontWeight: 1000,
@@ -478,10 +489,12 @@ export default function PermissionsPage() {
                 </LinearCard>
 
                 <PermissionMatrix
-                  title={`Permission Matrix - ${role === "teacher" ? "Teacher" : "Student"}`}
+                  title={`Permission Matrix - ${role}`}
                   description="Tick để bật/tắt quyền."
                   permissions={currentRolePerms}
                   setPermissions={setCurrentRolePerms}
+                  disabled={saving || !savedRoles[role]}
+                  supported={savedRoles[role] ?? {}}
                 />
               </Stack>
             )}
@@ -530,13 +543,23 @@ export default function PermissionsPage() {
 
                     <Box sx={{ p: 1.2 }}>
                       <Stack spacing={0.8}>
+                        {!filteredUsers.length && (
+                          <Typography sx={{ p: 1 }} color="text.secondary">
+                            {Object.keys(savedRoles).length ? "Không tìm thấy tài khoản." : "Đang tải tài khoản…"}
+                          </Typography>
+                        )}
                         {filteredUsers.map((u) => {
                           const active = u.id === selectedUserId;
                           return (
                             <Box
+                              component={Button}
                               key={u.id}
+                              aria-pressed={active}
                               onClick={() => setSelectedUserId(u.id)}
                               sx={{
+                                display: "block",
+                                textAlign: "left",
+                                textTransform: "none",
                                 px: 2,
                                 py: 1.2,
                                 borderRadius: 3,
@@ -579,11 +602,11 @@ export default function PermissionsPage() {
                                     borderRadius: 999,
                                     fontWeight: 1000,
                                     bgcolor:
-                                      u.type === "teacher"
+                                      u.type === "Teacher"
                                         ? "rgba(2,132,199,.10)"
                                         : "rgba(34,197,94,.12)",
                                     color:
-                                      u.type === "teacher"
+                                      u.type === "Teacher"
                                         ? "#0284C7"
                                         : "#16A34A",
                                   }}
@@ -613,15 +636,16 @@ export default function PermissionsPage() {
                           <Typography
                             sx={{ fontSize: 13, color: ui.muted, mt: 0.5 }}
                           >
-                            User: <b>{selectedUser?.name}</b> — click checkbox
-                            để đổi trạng thái:
-                            <b> Inherit → Allow → Deny → Inherit</b>
+                            {selectedUser
+                              ? `${selectedUser.name} · Chọn để chuyển giữa Kế thừa, Cho phép và Từ chối.`
+                              : "Chọn một tài khoản để chỉnh quyền."}
                           </Typography>
                         </Box>
 
                         <Button
                           variant="contained"
                           startIcon={<SaveRoundedIcon />}
+                          disabled={saving || !loadedOverrides || !selectedUser}
                           onClick={saveOverrides}
                           sx={{
                             fontWeight: 1000,
@@ -638,7 +662,10 @@ export default function PermissionsPage() {
 
                     <Divider sx={{ borderColor: ui.border }} />
 
-                    <Table>
+                    {selectedUser && !loadedOverrides && !notice && (
+                      <Typography sx={{ p: 2 }}>Đang tải quyền…</Typography>
+                    )}
+                    {selectedUser && loadedOverrides && <Table>
                       <TableHead>
                         <TableRow>
                           <TableCell sx={{ fontWeight: 1000, color: ui.text }}>
@@ -676,10 +703,8 @@ export default function PermissionsPage() {
                             </TableRow>
 
                             {group.items.map((item) => {
-                              const v =
-                                currentOverrides[item.key] === undefined
-                                  ? null
-                                  : currentOverrides[item.key];
+                              const supported = Object.hasOwn(savedRoles[selectedUser.type] ?? {}, item.key);
+                              const v = currentOverrides[item.key] ?? null;
 
                               return (
                                 <TableRow
@@ -700,6 +725,8 @@ export default function PermissionsPage() {
 
                                   <TableCell align="center">
                                     <TriStateCheckbox
+                                      label={item.label}
+                                      disabled={!supported || saving}
                                       value={v}
                                       onChange={(next) =>
                                         setCurrentOverrides((prev) => ({
@@ -711,10 +738,11 @@ export default function PermissionsPage() {
                                   </TableCell>
 
                                   <TableCell align="center">
-                                    {v === null && (
+                                    {!supported && "—"}
+                                    {supported && v === null && (
                                       <Chip
                                         size="small"
-                                        label="Inherit"
+                                        label={savedRoles[selectedUser.type][item.key] ? "Kế thừa · Cho phép" : "Kế thừa · Từ chối"}
                                         sx={{
                                           borderRadius: 999,
                                           fontWeight: 1000,
@@ -723,10 +751,10 @@ export default function PermissionsPage() {
                                         }}
                                       />
                                     )}
-                                    {v === true && (
+                                    {supported && v === true && (
                                       <Chip
                                         size="small"
-                                        label="Allow"
+                                        label="Cho phép"
                                         sx={{
                                           borderRadius: 999,
                                           fontWeight: 1000,
@@ -735,10 +763,10 @@ export default function PermissionsPage() {
                                         }}
                                       />
                                     )}
-                                    {v === false && (
+                                    {supported && v === false && (
                                       <Chip
                                         size="small"
-                                        label="Deny"
+                                        label="Từ chối"
                                         sx={{
                                           borderRadius: 999,
                                           fontWeight: 1000,
@@ -754,7 +782,7 @@ export default function PermissionsPage() {
                           </React.Fragment>
                         ))}
                       </TableBody>
-                    </Table>
+                    </Table>}
                   </LinearCard>
                 </Grid>
               </Grid>

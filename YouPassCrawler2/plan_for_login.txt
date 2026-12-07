@@ -1,0 +1,559 @@
+# DỰ ÁN: NÂNG CẤP WEBSITE IELTS THÀNH HỆ THỐNG QUẢN LÝ HỌC TẬP (LMS)
+
+## 1. TỔNG QUAN DỰ ÁN
+
+Tôi muốn nâng cấp website học IELTS hiện tại thành một hệ thống quản lý học tập (Learning Management System – LMS) hoàn chỉnh.
+
+Hệ thống sẽ có 3 vai trò người dùng chính:
+
+- Student (Học sinh)
+- Teacher (Giáo viên)
+- Admin (Quản trị viên)
+
+**YÊU CẦU QUAN TRỌNG:**
+
+Đây là một dự án đã tồn tại, không phải dự án mới. Không được xây dựng lại toàn bộ website từ đầu.
+
+Trước khi thay đổi bất kỳ chức năng nào, hãy kiểm tra toàn bộ source code, cấu trúc database, API, hệ thống xác thực, routing và các thành phần giao diện hiện có.
+
+Ưu tiên tận dụng lại những chức năng đã được xây dựng. Không tạo lại những chức năng đã hoạt động tốt và không thay đổi các module hiện tại nếu không thực sự cần thiết.
+
+---
+
+# 2. GIAI ĐOẠN 1: KIỂM TRA HỆ THỐNG VÀ SỬA GOOGLE LOGIN
+
+## 2.1. Kiểm tra dự án hiện tại
+
+Trước khi lập trình, cần kiểm tra:
+
+1. Công nghệ đang được sử dụng ở Frontend và Backend.
+2. Cấu trúc database và các mối quan hệ giữa những bảng hiện tại.
+3. Cách triển khai Authentication và Authorization.
+4. Các trang Student và Teacher hiện có.
+5. Layout, Dashboard, Sidebar và các thành phần giao diện của Teacher.
+6. Các API đang được sử dụng.
+7. Những chức năng đã hoàn thành và những chức năng còn thiếu.
+
+Không được mặc định rằng một chức năng chưa tồn tại chỉ vì chưa tìm thấy ngay trong giao diện.
+
+Hãy lập báo cáo đánh giá hệ thống trước khi thực hiện những thay đổi lớn.
+
+## 2.2. Sửa chức năng đăng nhập bằng Google
+
+Trước đây hệ thống đã gặp lỗi khi đăng nhập bằng Google.
+
+Yêu cầu kiểm tra và tìm nguyên nhân gốc rễ, không sửa lỗi bằng cách thay đổi ngẫu nhiên các cấu hình.
+
+Cần kiểm tra:
+
+- Google OAuth Client ID và Client Secret.
+- Authorized JavaScript Origins.
+- Authorized Redirect URIs.
+- Cơ chế xử lý OAuth Callback.
+- Quy trình trao đổi dữ liệu xác thực giữa Frontend và Backend.
+- Các biến môi trường.
+- Quá trình xác thực và kiểm tra Token.
+- Cơ chế Session và Cookie.
+- Việc tạo tài khoản và liên kết tài khoản Google trong database.
+- Cách xử lý lỗi và điều hướng sau khi đăng nhập.
+
+### Yêu cầu chức năng
+
+- Người dùng có thể đăng ký và đăng nhập bằng Google.
+- Nếu hệ thống hiện tại có đăng nhập bằng email và mật khẩu thì phải tiếp tục duy trì chức năng này.
+- Không tạo tài khoản trùng lặp khi người dùng liên kết Google với tài khoản đã tồn tại.
+- Xử lý chính xác trường hợp email Google trùng với email của tài khoản hiện có.
+- Sau khi đăng nhập thành công, người dùng được chuyển đến trang tương ứng với vai trò của mình.
+- Không để lộ OAuth Client Secret trong mã nguồn Frontend.
+- Không cho phép người dùng tự chọn hoặc tự cấp quyền Teacher và Admin khi đăng ký.
+
+Tài khoản đăng ký thông thường mặc định có vai trò Student.
+
+Tài khoản Teacher phải được Admin tạo hoặc cấp quyền.
+
+## 2.3. Phân quyền người dùng
+
+Xây dựng hệ thống phân quyền dựa trên 3 vai trò:
+
+- Student
+- Teacher
+- Admin
+
+Phải kiểm tra quyền truy cập ở cả Frontend và Backend.
+
+Không được chỉ ẩn các nút hoặc menu trên giao diện để thực hiện phân quyền.
+
+Backend phải kiểm tra quyền đối với từng API và từng dữ liệu được truy cập.
+
+---
+
+# 3. GIAI ĐOẠN 2: XÂY DỰNG CÁC CHỨC NĂNG STUDENT
+
+Student là người dùng có thể sử dụng những chức năng học IELTS thông thường trên website.
+
+## 3.1. Chức năng học tập
+
+Học sinh có thể:
+
+- Làm bài Reading.
+- Làm bài Listening.
+- Làm bài Dictation.
+- Xem Listening Review.
+- Xem Reading Review.
+- Xem tài liệu học tập.
+- Xem đáp án và lịch sử làm bài.
+
+Phải giữ nguyên các chức năng học tập đang hoạt động của website.
+
+Không tự ý thay đổi giao diện hoặc cách thức hoạt động của các bài Reading, Listening và Dictation nếu không có yêu cầu.
+
+## 3.2. Theo dõi tiến độ học tập
+
+Xây dựng chức năng ghi nhận trạng thái hoàn thành của từng bài tập.
+
+Các trạng thái:
+
+- Not Started: Chưa bắt đầu.
+- In Progress: Đang thực hiện.
+- Completed: Đã hoàn thành.
+
+Khi học sinh hoàn thành một bài, hệ thống hiển thị biểu tượng Done để người dùng dễ dàng nhận biết.
+
+### Yêu cầu
+
+- Lưu trạng thái hoàn thành vào database.
+- Gắn tiến độ với đúng tài khoản học sinh.
+- Lưu lại lịch sử kết quả làm bài.
+- Hiển thị các bài đã hoàn thành trên giao diện học sinh.
+- Phân biệt giữa bài học sinh tự luyện và bài tập được giáo viên giao.
+
+## 3.3. Chức năng lưu trữ từ vựng (Vocabulary Collection)
+
+Xây dựng chức năng cho phép học sinh lưu từ vựng trong quá trình học.
+
+### Quy trình hoạt động
+
+1. Học sinh mở trang Listening Review hoặc Reading Review.
+2. Học sinh bôi đen hoặc chọn một từ/cụm từ.
+3. Hệ thống hiển thị một nút thao tác nhỏ bên cạnh vùng được chọn.
+4. Học sinh nhấn nút "Add to Vocabulary".
+5. Từ vựng được lưu vào danh sách cá nhân của học sinh.
+
+### Yêu cầu
+
+- Lưu từ hoặc cụm từ được chọn.
+- Lưu nguồn từ vựng (Reading hoặc Listening).
+- Lưu liên kết đến bài tập tương ứng nếu có.
+- Hạn chế các từ vựng bị trùng lặp.
+- Cho phép học sinh xem danh sách từ vựng.
+- Cho phép tìm kiếm từ vựng.
+- Cho phép chỉnh sửa và xóa từ vựng.
+- Xây dựng giao diện ôn tập và học từ vựng.
+- Mỗi học sinh chỉ được xem và quản lý danh sách từ vựng của chính mình.
+
+---
+
+# 4. GIAI ĐOẠN 3: XÂY DỰNG CÁC CHỨC NĂNG TEACHER
+
+**LƯU Ý QUAN TRỌNG:**
+
+Trước khi phát triển module Teacher, hãy kiểm tra toàn bộ những trang Teacher đã tồn tại trong website.
+
+Cần hiểu rõ:
+
+- Layout hiện tại.
+- Sidebar và hệ thống điều hướng.
+- Dashboard.
+- Các thành phần giao diện.
+- Những chức năng đã được triển khai.
+- Những chức năng còn thiếu.
+
+Ưu tiên sử dụng lại giao diện và các thành phần hiện có. Không tự ý thay thế toàn bộ thiết kế nếu không cần thiết.
+
+Module Teacher bao gồm 6 nhóm chức năng chính.
+
+## 4.1. Dashboard giáo viên
+
+Dashboard hiển thị:
+
+- Tổng số lớp đang quản lý.
+- Tổng số học sinh.
+- Các khóa học đang giảng dạy.
+- Số lượng bài tập đã giao.
+- Thống kê tỷ lệ hoàn thành bài tập.
+- Hoạt động gần đây của học sinh.
+- Các deadline sắp tới.
+
+Cung cấp điều hướng nhanh đến các chức năng chính của Teacher.
+
+## 4.2. Quản lý lớp học (Class Management)
+
+Giáo viên có thể:
+
+- Tạo lớp học.
+- Chỉnh sửa thông tin lớp.
+- Lưu trữ lớp học.
+- Thêm học sinh vào lớp bằng email hoặc mã tham gia lớp.
+- Xóa học sinh khỏi lớp.
+- Xem danh sách học sinh.
+- Xem hồ sơ từng học sinh.
+- Giao bài cho một hoặc nhiều học sinh.
+- Giao bài cho toàn bộ lớp.
+
+Mỗi lớp học cần có các thông tin:
+
+- Tên lớp.
+- Mô tả.
+- Giáo viên phụ trách.
+- Danh sách học sinh.
+- Các khóa học được sử dụng.
+- Các bài tập đã giao.
+- Tài liệu được chia sẻ.
+- Tiến độ học tập của lớp.
+
+Giáo viên chỉ được quản lý những lớp mà họ được phân công hoặc được cấp quyền quản lý.
+
+## 4.3. Quản lý bài tập (Assignment Management)
+
+Giáo viên có thể giao những bài tập IELTS có sẵn trên website cho học sinh.
+
+Các loại bài tập được hỗ trợ:
+
+- Reading.
+- Listening.
+- Dictation.
+
+### Yêu cầu
+
+- Giao bài cho toàn bộ lớp.
+- Giao bài cho một hoặc nhiều học sinh được chọn.
+- Thiết lập thời hạn hoàn thành (Deadline).
+- Thêm mô tả cho bài tập.
+- Theo dõi trạng thái làm bài.
+- Xem kết quả của từng học sinh.
+
+Các trạng thái bài tập:
+
+- Not Started.
+- In Progress.
+- Submitted.
+- Completed.
+- Overdue.
+
+Xây dựng Dashboard quản lý bài tập để giáo viên dễ dàng theo dõi tiến độ của học sinh.
+
+## 4.4. Quản lý tài liệu lớp học (Class Resources)
+
+Giáo viên có thể tải lên và chia sẻ tài liệu cho từng lớp.
+
+### Yêu cầu
+
+- Tải tài liệu lên.
+- Phân loại tài liệu.
+- Thêm mô tả.
+- Chỉnh sửa và xóa tài liệu.
+- Cho phép học sinh thuộc lớp tương ứng xem và tải tài liệu.
+
+## 4.5. Viết nhận xét cho học sinh (Student Feedback)
+
+Giáo viên có thể viết nhận xét riêng cho từng học sinh.
+
+### Yêu cầu
+
+- Chọn lớp học.
+- Chọn học sinh.
+- Viết nhận xét.
+- Liên kết nhận xét với một buổi học hoặc một giai đoạn học tập nếu cần.
+- Xem lại các nhận xét trước đó.
+- Chỉnh sửa nhận xét.
+- Cho phép học sinh xem nhận xét của giáo viên.
+
+Giáo viên không được xem hoặc chỉnh sửa nhận xét thuộc những học sinh nằm ngoài phạm vi quản lý của mình.
+
+## 4.6. Xây dựng khóa học (Course Builder)
+
+Đây là một trong những chức năng quan trọng nhất của hệ thống.
+
+Giáo viên có thể tự xây dựng một khóa học hoàn chỉnh để sử dụng lại cho nhiều lớp khác nhau.
+
+### Cấu trúc khóa học
+
+Một khóa học có thể có nhiều buổi học (Lessons).
+
+Mỗi buổi học có thể bao gồm nhiều tài liệu và bài tập.
+
+Ví dụ:
+
+KHÓA HỌC: IELTS FOUNDATION
+
+- Buổi 1: Introduction
+  - Tài liệu PDF.
+  - Listening Test 01.
+  - Reading Test 01.
+
+- Buổi 2: Listening Skills
+  - Tài liệu PDF.
+  - Listening Test 02.
+  - Dictation Exercise.
+
+- Buổi 3: Reading Skills
+  - Tài liệu PDF.
+  - Reading Test 02.
+
+### Quản lý khóa học
+
+- Tạo khóa học.
+- Chỉnh sửa khóa học.
+- Lưu trữ khóa học.
+- Thêm mô tả.
+- Sắp xếp các buổi học.
+
+### Quản lý buổi học
+
+- Thêm nhiều buổi học vào một khóa học.
+- Chỉnh sửa thông tin buổi học.
+- Sắp xếp thứ tự các buổi học.
+- Tải tài liệu cho từng buổi.
+- Thêm các bài tập có sẵn trên website.
+
+### Quản lý tài liệu
+
+Hỗ trợ các định dạng tài liệu phù hợp, bao gồm:
+
+- PDF.
+- DOCX.
+- PPTX.
+
+### Quản lý bài tập
+
+Giáo viên có thể chọn các bài tập đã tồn tại trên website để thêm vào khóa học.
+
+Không cần tạo lại bài tập từ đầu nếu bài tập đó đã có sẵn.
+
+### Phân phối khóa học vào lớp
+
+- Thêm một khóa học vào một hoặc nhiều lớp.
+- Cho phép học sinh trong lớp theo dõi khóa học.
+- Theo dõi tiến độ hoàn thành từng buổi học.
+- Theo dõi tiến độ hoàn thành từng bài tập.
+- Lưu tiến độ riêng biệt của từng học sinh.
+
+### Yêu cầu về kiến trúc
+
+Cần phân biệt:
+
+- Course Template: Khóa học mẫu do giáo viên xây dựng.
+- Class Course: Khóa học được triển khai trong một lớp cụ thể.
+
+Một khóa học mẫu có thể được sử dụng cho nhiều lớp.
+
+Việc chỉnh sửa khóa học mẫu không được tự động làm thay đổi tiến độ hoặc lịch sử học tập của những học sinh đang học các lớp đã sử dụng khóa học đó.
+
+---
+
+# 5. GIAI ĐOẠN 4: XÂY DỰNG CÁC CHỨC NĂNG ADMIN
+
+Admin là vai trò có quyền cao nhất trong hệ thống.
+
+Admin có thể sử dụng các chức năng của Student và Teacher, đồng thời có thêm các quyền quản trị toàn hệ thống.
+
+## 5.1. Quản lý giáo viên (Teacher Management)
+
+Admin có thể:
+
+- Tạo tài khoản Teacher.
+- Chỉnh sửa thông tin Teacher.
+- Kích hoạt hoặc vô hiệu hóa tài khoản.
+- Phân công giáo viên vào các lớp.
+- Chuyển quyền quản lý lớp cho giáo viên khác.
+- Xem thông tin giáo viên.
+
+## 5.2. Quản lý học sinh (Student Management)
+
+Admin có thể:
+
+- Xem danh sách học sinh.
+- Tìm kiếm học sinh.
+- Xem hồ sơ học sinh.
+- Theo dõi tiến độ học tập.
+- Quản lý trạng thái tài khoản.
+
+## 5.3. Quản lý lớp học (Class Management)
+
+Admin có thể xem toàn bộ lớp học trên hệ thống.
+
+Các thông tin cần hiển thị:
+
+- Tên lớp.
+- Giáo viên phụ trách.
+- Số lượng học sinh.
+- Các khóa học được sử dụng.
+- Số lượng bài tập.
+- Thống kê tiến độ hoàn thành của lớp.
+
+Admin có quyền quản lý tất cả các lớp học.
+
+## 5.4. Quản lý khóa học (Course Management)
+
+- Xem tất cả khóa học.
+- Xem cấu trúc khóa học.
+- Xem các lớp đang sử dụng khóa học.
+- Xem giáo viên phụ trách.
+- Quản lý trạng thái hoạt động của khóa học.
+
+## 5.5. Dashboard quản trị hệ thống
+
+Hiển thị các thống kê tổng quan:
+
+- Tổng số học sinh.
+- Tổng số giáo viên.
+- Tổng số lớp học.
+- Tổng số khóa học.
+- Tổng số bài tập đã hoàn thành.
+- Tiến độ học tập toàn hệ thống.
+
+Hỗ trợ tìm kiếm và lọc dữ liệu.
+
+---
+
+# 6. YÊU CẦU VỀ DATABASE VÀ KIẾN TRÚC HỆ THỐNG
+
+Trước khi tạo bảng database mới:
+
+1. Kiểm tra toàn bộ database hiện tại.
+2. Xác định những bảng có thể sử dụng lại.
+3. Xác định những mối quan hệ còn thiếu.
+4. Đề xuất các thay đổi cần thiết.
+5. Tránh tạo các bảng có chức năng trùng lặp hoặc lưu trữ dữ liệu dư thừa.
+
+Các nhóm dữ liệu cần được xem xét:
+
+- Users.
+- Roles.
+- Classes.
+- ClassMembers.
+- Courses.
+- CourseLessons.
+- CourseMaterials.
+- LessonExercises.
+- ClassCourses.
+- Assignments.
+- AssignmentStudents.
+- StudentProgress.
+- Vocabulary.
+- StudentFeedback.
+- ClassResources.
+
+Đây là danh sách các nhóm thực thể được đề xuất, không bắt buộc phải tạo tất cả thành bảng mới. Ưu tiên tận dụng cấu trúc database hiện có nếu phù hợp.
+
+### Yêu cầu kỹ thuật
+
+- Thiết lập Foreign Keys phù hợp.
+- Tạo Index cho các trường cần thiết.
+- Đảm bảo tính toàn vẹn dữ liệu.
+- Sử dụng Database Migrations.
+- Bảo toàn dữ liệu người dùng hiện tại.
+- Không thực hiện Migration có nguy cơ xóa dữ liệu hiện có.
+- Thiết kế các mối quan hệ sở hữu dữ liệu rõ ràng.
+
+---
+
+# 7. YÊU CẦU VỀ GIAO DIỆN VÀ TRẢI NGHIỆM NGƯỜI DÙNG
+
+- Kiểm tra giao diện hiện tại trước khi chỉnh sửa.
+- Tận dụng lại các UI Components đã có.
+- Duy trì hệ thống thiết kế thống nhất.
+- Giữ nguyên màu chủ đạo xanh nước biển hiện tại: #0EA5E9.
+- Đảm bảo giao diện Responsive.
+- Thiết kế Navigation phù hợp với từng Role.
+- Không hiển thị những chức năng không liên quan đến vai trò của người dùng.
+- Đảm bảo giao diện Student, Teacher và Admin có tính nhất quán.
+
+Dashboard của Teacher và Admin cần có thiết kế chuyên nghiệp theo phong cách hệ thống quản lý học tập LMS.
+
+Không tự ý thay đổi màu sắc chủ đạo hoặc thiết kế các trang học IELTS hiện tại.
+
+---
+
+# 8. YÊU CẦU VỀ BẢO MẬT
+
+- Thực hiện phân quyền ở Backend.
+- Kiểm tra quyền sở hữu lớp học và bài tập.
+- Student không được truy cập dữ liệu riêng tư của Student khác.
+- Teacher không được truy cập các lớp không thuộc phạm vi quản lý.
+- Chỉ Admin mới được tạo hoặc thay đổi các tài khoản có quyền đặc biệt.
+- Kiểm tra định dạng và giới hạn dung lượng file được tải lên.
+- Bảo vệ Token và OAuth Secrets.
+- Ngăn chặn truy cập trái phép thông qua việc gọi API trực tiếp.
+
+---
+
+# 9. QUY TRÌNH TRIỂN KHAI
+
+Không triển khai tất cả các chức năng trong một lần.
+
+Chia dự án thành các giai đoạn:
+
+**Giai đoạn 1:** Kiểm tra hệ thống hiện tại và sửa Google Login.
+
+**Giai đoạn 2:** Xây dựng hệ thống phân quyền và các chức năng Student.
+
+**Giai đoạn 3:** Xây dựng Teacher Dashboard và quản lý lớp học.
+
+**Giai đoạn 4:** Xây dựng quản lý bài tập và tài liệu lớp học.
+
+**Giai đoạn 5:** Xây dựng Course Builder.
+
+**Giai đoạn 6:** Xây dựng chức năng Feedback cho học sinh.
+
+**Giai đoạn 7:** Xây dựng Admin Dashboard và các chức năng quản trị.
+
+**Giai đoạn 8:** Kiểm thử tích hợp và kiểm thử bảo mật toàn hệ thống.
+
+### Yêu cầu sau mỗi giai đoạn
+
+1. Giải thích những chức năng sẽ được thay đổi.
+2. Xác định các file và bảng database bị ảnh hưởng.
+3. Triển khai chức năng.
+4. Kiểm thử chức năng mới.
+5. Kiểm tra lại các chức năng cũ để tránh phát sinh lỗi.
+6. Báo cáo những công việc đã hoàn thành và những vấn đề còn tồn tại.
+
+Không được triển khai tất cả các module trong một lần thay đổi lớn.
+
+Không được xóa hoặc thay thế chức năng hiện có nếu không có lý do rõ ràng.
+
+Nếu yêu cầu mới xung đột với kiến trúc hiện tại, cần giải thích vấn đề và đề xuất phương án trước khi thực hiện những thay đổi lớn.
+
+---
+
+# 10. NHIỆM VỤ ĐẦU TIÊN DÀNH CHO CODEX
+
+**Ở thời điểm hiện tại, KHÔNG triển khai toàn bộ hệ thống LMS.**
+
+Chỉ bắt đầu với Giai đoạn 1.
+
+Hãy kiểm tra dự án hiện tại, tìm nguyên nhân lỗi Google Login, đồng thời xem xét các trang Teacher và giao diện hiện có.
+
+Sau khi kiểm tra, hãy cung cấp báo cáo bao gồm:
+
+1. Kiến trúc hệ thống hiện tại.
+2. Công nghệ Frontend và Backend đang sử dụng.
+3. Quy trình Authentication hiện tại.
+4. Nguyên nhân cụ thể khiến Google Login không hoạt động.
+5. Cách triển khai Role và Permission hiện tại.
+6. Các trang Teacher hiện có và những UI Components có thể tái sử dụng.
+7. Những thay đổi database cần thiết để phát triển hệ thống LMS.
+8. Lộ trình triển khai được đề xuất.
+
+Sau khi hoàn thành báo cáo, hãy chờ tôi phê duyệt trước khi thực hiện những thay đổi lớn về kiến trúc hoặc database.
+
+**Mục tiêu quan trọng nhất là bảo toàn website hiện tại, sửa các vấn đề đang tồn tại và từng bước phát triển nó thành một hệ thống LMS hoàn chỉnh.**
+
+
+Note: testing accounts
+| Vai trò | Email | Mật khẩu | Trang sau đăng nhập |
+|---|---|---|---|
+| Student | `qa-student-fiwx8e@example.invalid` | `816tbztlsudpac3bl3we8!A9` | `/dashboard` |
+| Teacher | `qa-teacher-fiwx8e@example.invalid` | `477gj3gi9t9fbvuwk9cus!A9` | `/teacher-dashboard` |
+| Admin | `qa-admin-fiwx8e@example.invalid` | `yz3x5xal582ix54hrbkrv!A9` | `/admin-dashboard` |

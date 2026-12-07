@@ -1,195 +1,70 @@
-import {
-  Box,
-  Container,
-  Stack,
-  Typography,
-  Card,
-  CardContent,
-  Grid,
-  Divider,
-  Chip,
-} from "@mui/material";
-import PeopleAltRoundedIcon from "@mui/icons-material/PeopleAltRounded";
-import SchoolRoundedIcon from "@mui/icons-material/SchoolRounded";
-import ClassRoundedIcon from "@mui/icons-material/ClassRounded";
-import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
+import { useCallback, useState } from "react";
+import { Autocomplete, Box, Card, CardContent, LinearProgress, Stack, TextField, Typography } from "@mui/material";
+import { useAuth } from "@/api/AuthContext.jsx";
+import { adminLmsApi } from "@/api/adminLmsApi.js";
+import { classroomApi } from "@/api/classroomApi.js";
+import { useClassroomData } from "@/pages/teacher/classroomData.js";
+import { AdminLoadState, AdminPage } from "./LmsShared.jsx";
 
-const StatCard = ({ icon, label, value, subLabel }) => {
-  return (
-    <Card
-      elevation={0}
-      sx={{
-        borderRadius: 4,
-        border: "1px solid",
-        borderColor: "rgba(15, 23, 42, 0.08)",
-        bgcolor: "#fff",
-        transition: "all .18s ease",
-        "&:hover": {
-          transform: "translateY(-3px)",
-          boxShadow: "0 12px 30px rgba(2, 6, 23, 0.08)",
-          borderColor: "rgba(14, 165, 233, 0.35)",
-        },
-      }}
-    >
-      <CardContent sx={{ p: 3 }}>
-        <Stack direction="row" spacing={2} alignItems="center">
-          <Box
-            sx={{
-              width: 44,
-              height: 44,
-              borderRadius: 3,
-              display: "grid",
-              placeItems: "center",
-              bgcolor: "rgba(14, 165, 233, 0.12)",
-              color: "#0284C7",
-            }}
-          >
-            {icon}
-          </Box>
-
-          <Box sx={{ flex: 1 }}>
-            <Typography
-              sx={{
-                fontSize: 13,
-                color: "rgba(15,23,42,.65)",
-                fontWeight: 600,
-                letterSpacing: 0.2,
-              }}
-            >
-              {label}
-            </Typography>
-
-            <Stack direction="row" spacing={1.5} alignItems="baseline">
-              <Typography
-                sx={{
-                  fontSize: 30,
-                  fontWeight: 800,
-                  color: "#0F172A",
-                  lineHeight: 1.1,
-                }}
-              >
-                {value}
-              </Typography>
-
-              {subLabel ? (
-                <Typography sx={{ fontSize: 13, color: "rgba(15,23,42,.55)" }}>
-                  {subLabel}
-                </Typography>
-              ) : null}
-            </Stack>
-          </Box>
-
-          <Chip
-            icon={<TrendingUpRoundedIcon sx={{ fontSize: 18 }} />}
-            label="Updated"
-            variant="outlined"
-            sx={{
-              height: 28,
-              borderRadius: 999,
-              fontWeight: 700,
-              fontSize: 12,
-              borderColor: "rgba(14,165,233,.35)",
-              color: "#0284C7",
-              bgcolor: "rgba(14,165,233,.06)",
-            }}
-          />
-        </Stack>
-      </CardContent>
-    </Card>
-  );
-};
+const number = new Intl.NumberFormat("vi-VN");
 
 export default function AdminDashboard() {
-  // mock data (sau này bạn fetch API là xong)
-  const stats = {
-    teachers: 12,
-    students: 420,
-    classes: 18,
-  };
+  const { profile } = useAuth();
+  const [selected, setSelected] = useState(null);
+  const classes = useClassroomData(classroomApi.list, profile?.id);
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        bgcolor: "#F8FAFC", // off-white/slate
-        py: { xs: 3, md: 5 },
-      }}
-    >
-      <Container maxWidth="xl">
-        {/* Header */}
-        <Stack spacing={1.5} sx={{ mb: 3.5 }}>
-          <Typography
-            sx={{
-              fontSize: { xs: 22, md: 28 },
-              fontWeight: 900,
-              color: "#0F172A",
-              letterSpacing: -0.4,
-            }}
-          >
-            Dashboard
-          </Typography>
+    <AdminPage title="Tổng quan LMS">
+      <Autocomplete options={classes.data} value={selected} onChange={(_, item) => setSelected(item)}
+        loading={classes.loading} getOptionLabel={(item) => `${item.name} · ${item.teacherName}`}
+        isOptionEqualToValue={(a, b) => a.id === b.id} getOptionKey={(item) => item.id}
+        noOptionsText="Không tìm thấy lớp" sx={{ maxWidth: 460 }}
+        renderInput={(params) => <TextField {...params} label="Tìm và lọc theo lớp" placeholder="Toàn hệ thống" />} />
+      {classes.error && <AdminLoadState result={classes} message="Không tải được bộ lọc lớp." />}
+      <Overview key={selected?.id ?? "all"} classId={selected?.id} accountId={profile?.id} />
+    </AdminPage>
+  );
+}
 
-          <Typography sx={{ color: "rgba(15,23,42,.62)", fontSize: 14 }}>
-            Hiển thị tổng quan hệ thống: giáo viên, học sinh và số lớp hiện có.
-          </Typography>
+function Overview({ classId, accountId }) {
+  const load = useCallback((signal) => adminLmsApi.dashboard(classId, signal), [classId]);
+  const result = useClassroomData(load, accountId);
+  const { assigned, submitted, completed, completedPractice, students, teachers, classrooms, courses } = result.data;
+  const percent = assigned ? Math.round(completed / assigned * 100) : 0;
+  const metrics = [
+    ["Học sinh", students], ["Giáo viên", teachers], ["Lớp học", classrooms],
+    [classId ? "Khóa học trong lớp" : "Khóa học mẫu", courses],
+    ["Bài giao đã hoàn thành", completed],
+    [classId ? "Lượt tự luyện của học sinh trong lớp" : "Lượt tự luyện đã hoàn thành", completedPractice],
+  ];
 
-          <Divider sx={{ borderColor: "rgba(15,23,42,.08)" }} />
-        </Stack>
-
-        {/* Stats */}
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <StatCard
-              icon={<SchoolRoundedIcon />}
-              label="Tổng giáo viên"
-              value={stats.teachers}
-              subLabel="teachers"
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 4 }}>
-            <StatCard
-              icon={<PeopleAltRoundedIcon />}
-              label="Tổng học sinh"
-              value={stats.students}
-              subLabel="students"
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 4 }}>
-            <StatCard
-              icon={<ClassRoundedIcon />}
-              label="Tổng số lớp"
-              value={stats.classes}
-              subLabel="classes"
-            />
-          </Grid>
-        </Grid>
-
-        {/* Section: placeholder (Notion/Linear style) */}
-        <Card
-          elevation={0}
-          sx={{
-            mt: 3,
-            borderRadius: 4,
-            border: "1px solid",
-            borderColor: "rgba(15, 23, 42, 0.08)",
-            bgcolor: "#fff",
-          }}
-        >
-          <CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
-            <Stack spacing={1}>
-              <Typography sx={{ fontWeight: 900, color: "#0F172A" }}>
-                Gợi ý tiếp theo
-              </Typography>
-              <Typography sx={{ fontSize: 14, color: "rgba(15,23,42,.62)" }}>
-                Bạn có thể thêm chart (số bài nộp theo ngày), activity log, top
-                lớp theo điểm trung bình...
-              </Typography>
-            </Stack>
-          </CardContent>
-        </Card>
-      </Container>
-    </Box>
+  return (
+    <>
+      <AdminLoadState result={result} message="Không tải được số liệu tổng quan." />
+      {!result.error && !result.loading && assigned !== undefined && (
+        <>
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" } }}>
+            {metrics.map(([label, value]) => (
+              <Card variant="outlined" key={label} sx={{ borderRadius: 3 }}>
+                <CardContent>
+                  <Typography color="text.secondary">{label}</Typography>
+                  <Typography variant="h4" fontWeight={850} sx={{ mt: 0.75 }}>{number.format(value)}</Typography>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
+          <Card variant="outlined" sx={{ borderRadius: 3 }}>
+            <CardContent>
+              <Stack spacing={1.5}>
+                <Typography component="h2" variant="h6" fontWeight={800}>Tiến độ bài tập được giao</Typography>
+                <Typography>{number.format(submitted)} đã nộp · {number.format(completed)} đã hoàn thành · {number.format(assigned)} lượt được giao</Typography>
+                <LinearProgress variant="determinate" value={percent} aria-label="Tỷ lệ hoàn thành" sx={{ height: 8, borderRadius: 4 }} />
+                <Typography variant="body2" color="text.secondary">{assigned ? `${percent}% lượt giao đã được xác nhận hoàn thành` : "Chưa có lượt giao bài."}</Typography>
+              </Stack>
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </>
   );
 }

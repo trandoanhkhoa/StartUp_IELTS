@@ -1,208 +1,95 @@
-import { useMemo, useState } from "react";
-import {
-  Box,
-  Card,
-  CardContent,
-  Container,
-  Typography,
-  Grid,
-  Select,
-  MenuItem,
-  Stack,
-  Chip,
-  Button,
-  Fade,
-} from "@mui/material";
-import FilterListRoundedIcon from "@mui/icons-material/FilterListRounded";
-import SortRoundedIcon from "@mui/icons-material/SortRounded";
-import EditNoteRoundedIcon from "@mui/icons-material/EditNoteRounded";
-import { Link as RouterLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Alert, Box, Button, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import { useAuth } from "@/api/AuthContext.jsx";
+import { practiceReviewPath, studentPracticeApi } from "@/api/user_api/studentPracticeApi.js";
+import userApi from "@/api/user_api/userApi.jsx";
 
-/* ---------------- MOCK DATA ---------------- */
+const skills = { reading: "Reading", listening: "Listening", "listening-full": "Listening trọn bộ", dictation: "Dictation" };
 
-const submissions = [
-  {
-    id: 1,
-    task: "Task 2",
-    topic: "Some people believe technology makes life easier...",
-    band: 6.5,
-    date: "2026-01-28",
-  },
-  {
-    id: 2,
-    task: "Task 1",
-    topic: "The bar chart shows the percentage of households...",
-    band: 7.0,
-    date: "2026-01-25",
-  },
-];
+function historyReviewPath(item) {
+  const path = practiceReviewPath(item);
+  if (item.kind === "dictation") return path;
+  return `${path}${path.includes("?") ? "&" : "?"}attempt=${item.id}`;
+}
 
-/* ---------------- UTIL ---------------- */
-
-const bandColor = (band) => {
-  if (band >= 7) return "success";
-  if (band >= 5.5) return "warning";
-  return "error";
-};
-
-/* ====================== PAGE ====================== */
+function HistoryList({ title, data, children }) {
+  return (
+    <Stack spacing={1}>
+      <Typography component="h2" variant="h5" fontWeight={800}>{title}</Typography>
+      {!data && <Typography role="status">Đang tải bài đã nộp…</Typography>}
+      {data?.error && <Alert severity="error">Không tải được lịch sử.</Alert>}
+      {data?.items?.length === 0 && <Typography color="text.secondary">Bạn chưa nộp bài.</Typography>}
+      {data?.items?.map(children)}
+    </Stack>
+  );
+}
 
 export default function SubmissionHistory() {
-  const [taskFilter, setTaskFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("date");
+  const { profile } = useAuth();
+  return <AccountHistory key={profile?.id} />;
+}
 
-  const filteredData = useMemo(() => {
-    let data = [...submissions];
+function AccountHistory() {
+  const [practice, setPractice] = useState(null);
+  const [writing, setWriting] = useState(null);
 
-    if (taskFilter !== "all") {
-      data = data.filter((s) => s.task === taskFilter);
-    }
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = (request, setData) => request(controller.signal).then(({ data: items }) => {
+      if (!controller.signal.aborted) setData({ items });
+    }).catch(() => {
+      if (!controller.signal.aborted) setData({ error: true });
+    });
 
-    if (sortBy === "date") {
-      data.sort((a, b) => new Date(b.date) - new Date(a.date));
-    } else {
-      data.sort((a, b) => b.band - a.band);
-    }
-
-    return data;
-  }, [taskFilter, sortBy]);
+    load(studentPracticeApi.history, setPractice);
+    load(userApi.getWritingHistory, setWriting);
+    return () => controller.abort();
+  }, []);
 
   return (
-    <Fade in timeout={500}>
-      <Box sx={{ minHeight: "100vh", bgcolor: "#F8FAFC", py: 6 }}>
-        <Container maxWidth="lg">
-          {/* HEADER */}
-          <Box
-            mb={4}
-            display="flex"
-            alignItems="center"
-            justifyContent="space-between"
-            flexWrap="wrap"
-            gap={2}
-          >
-            <Box>
-              <Typography variant="h5" fontWeight={700}>
-                Lịch sử bài viết
-              </Typography>
-              <Typography color="text.secondary">
-                Xem lại tất cả các bài đã nộp và kết quả chấm
-              </Typography>
-            </Box>
-
-            {/* FILTERS */}
-            <Stack direction="row" spacing={2}>
-              <Select
-                size="small"
-                value={taskFilter}
-                onChange={(e) => setTaskFilter(e.target.value)}
-                startAdornment={<FilterListRoundedIcon sx={{ mr: 1 }} />}
-                sx={{ borderRadius: 2 }}
-              >
-                <MenuItem value="all">Tất cả</MenuItem>
-                <MenuItem value="Task 1">Task 1</MenuItem>
-                <MenuItem value="Task 2">Task 2</MenuItem>
-              </Select>
-
-              <Select
-                size="small"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                startAdornment={<SortRoundedIcon sx={{ mr: 1 }} />}
-                sx={{ borderRadius: 2 }}
-              >
-                <MenuItem value="date">Theo ngày</MenuItem>
-                <MenuItem value="band">Theo điểm</MenuItem>
-              </Select>
-            </Stack>
-          </Box>
-
-          {/* CONTENT */}
-          {filteredData.length === 0 ? (
-            <Card sx={{ borderRadius: 3, py: 6 }}>
-              <CardContent>
-                <Stack spacing={2} alignItems="center">
-                  <EditNoteRoundedIcon
-                    sx={{ fontSize: 48, color: "text.disabled" }}
-                  />
-                  <Typography fontWeight={600}>Chưa có bài viết nào</Typography>
-                  <Typography color="text.secondary">
-                    Bắt đầu nộp bài để theo dõi tiến trình học tập
-                  </Typography>
-
-                  <Stack direction="row" spacing={2} mt={2}>
-                    <Button
-                      variant="contained"
-                      component={RouterLink}
-                      to="/submit/task1"
-                      sx={{
-                        bgcolor: "#0EA5E9",
-                        textTransform: "none",
-                        borderRadius: 2,
-                        "&:hover": { bgcolor: "#0284C7" },
-                      }}
-                    >
-                      Nộp Task 1
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      component={RouterLink}
-                      to="/submit/task2"
-                      sx={{
-                        borderRadius: 2,
-                        textTransform: "none",
-                      }}
-                    >
-                      Nộp Task 2
-                    </Button>
+    <Box component="main" sx={{ minHeight: "100dvh", bgcolor: "#F6F8FC", py: 3 }}>
+      <Container maxWidth="md">
+        <Stack spacing={3}>
+          <Typography component="h1" variant="h4" fontWeight={850}>Lịch sử làm bài</Typography>
+          <HistoryList title="Reading, Listening và Dictation" data={practice}>
+            {(item) => (
+              <Paper key={item.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1}>
+                  <Box>
+                    <Typography component="h3" fontWeight={800}>{item.title}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {skills[item.kind]} · {item.source === "selfPractice" ? "Tự luyện" : "Bài được giao"} · {new Date(item.completedAt).toLocaleString("vi-VN")}
+                      {item.kind === "dictation" && ` · ${item.result.correct}/${item.result.total} câu đúng`}
+                    </Typography>
+                  </Box>
+                  <Button component={Link} to={historyReviewPath(item)}>
+                    {item.kind === "dictation" ? "Làm lại" : "Xem đáp án"}
+                  </Button>
+                </Stack>
+              </Paper>
+            )}
+          </HistoryList>
+          <HistoryList title="Writing" data={writing}>
+            {(item) => (
+              <Paper key={item.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1}>
+                  <Box>
+                    <Typography component="h3" fontWeight={800}>{item.title}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {item.taskType} · {item.wordCount} từ · {new Date(item.createdAt).toLocaleString("vi-VN")}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" alignItems="center" gap={1}>
+                    <Chip size="small" label={typeof item.band === "number" ? `Band ${item.band.toFixed(1)}` : item.status === "grading" ? "Đang chấm" : "Chưa có điểm"} />
+                    <Button component={Link} to={`/writing-result/${item.id}`}>Xem bài</Button>
                   </Stack>
                 </Stack>
-              </CardContent>
-            </Card>
-          ) : (
-            <Grid container spacing={2}>
-              {filteredData.map((item) => (
-                <Grid size={{ xs: 12 }} key={item.id}>
-                  <Card
-                    sx={{
-                      borderRadius: 3,
-                      transition: "0.2s",
-                      "&:hover": {
-                        bgcolor: "rgba(0,0,0,0.02)",
-                      },
-                    }}
-                  >
-                    <CardContent
-                      sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 2,
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography fontWeight={500} noWrap>
-                          {item.topic}
-                        </Typography>
-                        <Typography fontSize={13} color="text.secondary">
-                          {item.task} • {item.date}
-                        </Typography>
-                      </Box>
-
-                      <Chip
-                        label={`Band ${item.band}`}
-                        color={bandColor(item.band)}
-                        variant="outlined"
-                        sx={{ fontWeight: 600 }}
-                      />
-                    </CardContent>
-                  </Card>
-                </Grid>
-              ))}
-            </Grid>
-          )}
-        </Container>
-      </Box>
-    </Fade>
+              </Paper>
+            )}
+          </HistoryList>
+        </Stack>
+      </Container>
+    </Box>
   );
 }

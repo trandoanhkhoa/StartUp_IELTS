@@ -1,3 +1,4 @@
+import { exerciseImageUrl } from "@/api/exerciseImageUrl.js";
 import {
   Dialog,
   AppBar,
@@ -259,7 +260,7 @@ export default function AdminAddWritingOverlay({
               >
                 {form.imageUrl ? (
                   <img
-                    src={form.imageUrl}
+                    src={exerciseImageUrl(form.imageUrl)}
                     alt="preview"
                     style={{ maxHeight: 220, borderRadius: 8 }}
                   />

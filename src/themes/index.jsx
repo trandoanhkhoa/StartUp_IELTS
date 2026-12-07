@@ -21,6 +21,17 @@ export const muiTheme = createTheme({
     button: { textTransform: "none", fontWeight: 600 },
   },
   components: {
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          "&.MuiButton-containedPrimary:not(.Mui-disabled)": {
+            backgroundColor: "#0369A1",
+            color: "#FFFFFF",
+            "&:hover": { backgroundColor: "#075985" },
+          },
+        },
+      },
+    },
     MuiPaper: {
       styleOverrides: {
         root: {

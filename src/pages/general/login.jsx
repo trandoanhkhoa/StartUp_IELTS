@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { MascotLoading } from "@/components/Mascot.jsx";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/api/AuthContext.jsx";
 import { GoogleLogin } from "@react-oauth/google";
@@ -8,7 +9,6 @@ import {
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Divider,
   FormControlLabel,
   IconButton,
@@ -62,9 +62,45 @@ export default function LoginPage() {
 
   const [error, setError] = useState("");
 
-  const from = useMemo(() => {
-    return location.state?.from?.pathname || "/dashboard";
-  }, [location.state]);
+  const [googleCredential, setGoogleCredential] = useState("");
+  const [linkPassword, setLinkPassword] = useState("");
+
+  const finishLogin = (response) => {
+    const role = response.data.user?.role?.toLowerCase();
+    const home = { admin: "/admin-dashboard", teacher: "/teacher-dashboard" }[role] || "/dashboard";
+    const previous = location.state?.from;
+    const path = previous?.pathname;
+    const destination = path?.startsWith("/") && !path.startsWith("//") && !path.includes("\\")
+      ? { pathname: path, search: previous.search, hash: previous.hash }
+      : home;
+    navigate(destination, {
+      replace: true,
+      state: {
+        writingDraft: location.state?.writingDraft,
+        writingFullDraft: location.state?.writingFullDraft,
+      },
+    });
+  };
+
+  const handleGoogleLogin = async (credential, password) => {
+    setError("");
+    setLoading(true);
+    try {
+      finishLogin(await signInWithGoogle(credential, password));
+    } catch (err) {
+      const response = err?.response?.data;
+      if (response?.code === "account_link_required") {
+        setGoogleCredential(credential);
+        setError("Email Google đã có tài khoản IELTS. Nhập mật khẩu IELTS để xác nhận liên kết.");
+        setShowPassword(false);
+      } else {
+        setError(response?.message || "Đăng nhập Google thất bại. Vui lòng thử lại.");
+      }
+    } finally {
+      setLinkPassword("");
+      setLoading(false);
+    }
+  };
 
   const handleChange = (key) => (e) => {
     setForm((prev) => ({ ...prev, [key]: e.target.value }));
@@ -72,6 +108,11 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    if (googleCredential) {
+      if (linkPassword) await handleGoogleLogin(googleCredential, linkPassword);
+      return;
+    }
     setError("");
 
     if (!form.email.trim() || !form.password.trim()) {
@@ -81,13 +122,7 @@ export default function LoginPage() {
 
     try {
       setLoading(true);
-      const res = await signIn(form);
-
-      if (res.status) {
-        if (from !== "") {
-          navigate("/dashboard", { replace: true });
-        } else navigate(from, { replace: true });
-      }
+      finishLogin(await signIn({ ...form, email: form.email.trim() }));
     } catch (err) {
       setError(
         err?.response?.data?.message || "Đăng nhập thất bại. Vui lòng thử lại.",
@@ -325,10 +360,7 @@ export default function LoginPage() {
                     }}
                   >
                     {loading ? (
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <CircularProgress size={18} />
-                        <span>Đang đăng nhập...</span>
-                      </Stack>
+                      <MascotLoading label="Đang đăng nhập…" compact />
                     ) : (
                       "Đăng nhập"
                     )}
@@ -339,51 +371,30 @@ export default function LoginPage() {
                       hoặc
                     </Typography>
                   </Divider>
-                  {/* <Button
-                    onClick={() =>
-                      (window.location.href =
-                        "https://localhost:5001/auth/login")
-                    }
-                    variant="outlined"
-                    size="large"
-                    fullWidth
-                    sx={{
-                      borderRadius: 4,
-                      py: 1.2,
-                      fontWeight: 800,
-                      textTransform: "none",
-                      borderColor: "rgba(15,23,42,0.15)",
-                      bgcolor: "#fff",
-                      color: "#111",
-                      "&:hover": {
-                        bgcolor: "#f8f9fa",
-                        borderColor: "rgba(15,23,42,0.25)",
-                      },
-                    }}
-                    startIcon={
-                      <Box
-                        component="img"
-                        src="https://developers.google.com/identity/images/g-logo.png"
-                        alt="Google"
-                        sx={{ width: 20, height: 20 }}
-                      />
-                    }
-                  >
-                    Đăng nhập với Google
-                  </Button> */}
-                  <GoogleLogin
-                    onSuccess={async (credentialResponse) => {
-                      const idToken = credentialResponse.credential;
-                      const res = await signInWithGoogle(idToken);
-
-                      if (res.status) {
-                        navigate("/dashboard", { replace: true });
-                      }
-                    }}
-                    onError={() => {
-                      setError("Google login thất bại");
-                    }}
-                  />
+                  {import.meta.env.VITE_GOOGLE_CLIENT_ID && !loading && !googleCredential && (
+                    <GoogleLogin
+                      onSuccess={({ credential }) => {
+                        if (credential) handleGoogleLogin(credential);
+                        else setError("Google không trả thông tin đăng nhập.");
+                      }}
+                      onError={() => setError("Đăng nhập Google thất bại. Vui lòng thử lại.")}
+                    />
+                  )}
+                  {googleCredential && (
+                    <Stack spacing={1}>
+                      <TextField label="Mật khẩu tài khoản IELTS" type="password" autoComplete="current-password"
+                        value={linkPassword} onChange={(event) => setLinkPassword(event.target.value)} disabled={loading} />
+                      <Button type="button" disabled={loading || !linkPassword}
+                        onClick={() => handleGoogleLogin(googleCredential, linkPassword)}>
+                        Xác nhận liên kết Google
+                      </Button>
+                      <Button type="button" disabled={loading} onClick={() => {
+                        setGoogleCredential("");
+                        setLinkPassword("");
+                        setError("");
+                      }}>Hủy liên kết</Button>
+                    </Stack>
+                  )}
                   <Button
                     component={Link}
                     to="/register"

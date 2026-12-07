@@ -1,1078 +1,287 @@
-import { useMemo, useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { exerciseImageUrl } from "@/api/exerciseImageUrl.js";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  Box,
-  Card,
-  CardContent,
-  Container,
-  Typography,
-  TextField,
-  Button,
-  FormControl,
-  Chip,
-  Fade,
-  CardMedia,
-  LinearProgress,
-  Paper,
-  Grid,
-  Stack,
-  Tabs,
-  Tab,
-  IconButton,
-  InputLabel,
-  Select,
-  MenuItem,
-  Snackbar,
-  Divider,
-  CircularProgress,
+  Alert, AppBar, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle,
+  MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
-import BarChartRoundedIcon from "@mui/icons-material/BarChartRounded";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import UpgradeIcon from "@mui/icons-material/TrendingUp";
-import { styled } from "@mui/material/styles";
+import { useAuth } from "@/api/AuthContext.jsx";
+import userApi from "@/api/user_api/userApi.jsx";
+import { formatTime } from "@/pages/general/js/listeningMedia.js";
+import usePracticeTimer, { isValidPracticeMinutes } from "@/pages/general/js/usePracticeTimer.js";
+import { PracticeTimeDialog, PracticeTimeField } from "@/pages/general/shared/PracticeTimeControls.jsx";
 
-import userApi from "../../api/user_api/userApi";
-import AnimatedScore from "@/components/Hooks/Animation/animatedScore.jsx";
-
-import { useTypewriter } from "@/components/Hooks/Animation/animatedtypewriter.jsx";
-
-const renderCorrectedContent = (text, corrections) => {
-  if (!corrections || corrections.length === 0) return text;
-
-  let elements = [text];
-
-  const getColorByLevel = (level) => {
-    switch (level) {
-      case "red":
-        return "#dc2626";
-      case "yellow":
-        return "#f59e0b";
-      case "blue":
-        return "#2563eb";
-      default:
-        return "#dc2626";
-    }
-  };
-
-  corrections.forEach((correction, correctionIndex) => {
-    const { wrong, fix, type, level } = correction;
-    if (!wrong) return;
-
-    elements = elements.flatMap((part) => {
-      if (typeof part !== "string") return part;
-
-      const pieces = part.split(wrong);
-      if (pieces.length === 1) return part;
-
-      return pieces.flatMap((piece, index) =>
-        index < pieces.length - 1
-          ? [
-              piece,
-              <span
-                key={`${correctionIndex}-wrong-${index}`}
-                style={{
-                  padding: "2px 4px",
-                  borderRadius: 4,
-                  fontWeight: 600,
-                  color: getColorByLevel(level),
-                  textDecoration: level === "red" ? "line-through" : "none",
-                  backgroundColor: level === "red" ? "#fee2e2" : "transparent",
-                }}
-              >
-                {wrong}
-              </span>,
-              <span
-                key={`${correctionIndex}-fix-${index}`}
-                style={{
-                  marginLeft: 6,
-                  marginRight: 6,
-                  color: "#16a34a",
-                  fontWeight: 600,
-                }}
-              >
-                ({fix})
-              </span>,
-            ]
-          : piece,
-      );
-    });
-  });
-
-  return elements;
+const guidance = {
+  "Task 1": [
+    ["Đọc hình", "Xác định đối tượng, các mốc thời gian, đơn vị hoặc các giai đoạn được mô tả."],
+    ["Viết mở bài và overview", "Diễn giải yêu cầu và nêu xu hướng, khác biệt hoặc thay đổi nổi bật nhất."],
+    ["Chọn chi tiết", "Nhóm thông tin vào các đoạn. Đối chiếu lại số liệu, thứ tự các bước và vị trí trước khi nộp."],
+  ],
+  "Task 2": [
+    ["Phân tích đề", "Tách các vế cần trả lời và xác định quan điểm bạn sẽ bảo vệ."],
+    ["Phát triển luận điểm", "Mỗi luận điểm cần có lý do và ví dụ hoặc bằng chứng phù hợp với đề."],
+    ["Rà soát kết luận", "Đọc lại từng vế đề và kiểm tra lập trường ở mở bài, thân bài và kết luận."],
+  ],
 };
+const names = (task) => ({
+  task: task === "Task 1" ? "Task Achievement" : "Task Response",
+  coherence: "Coherence & Cohesion", lexical: "Lexical Resource", grammar: "Grammatical Range & Accuracy",
+});
 
-const countWords = (text) => text.trim().split(/\s+/).filter(Boolean).length;
-const AnimatedDescription = ({ text }) => {
-  const animatedText = useTypewriter(text, 20);
-
-  return (
-    <Typography color="text.secondary" mb={2}>
-      {animatedText}
-    </Typography>
-  );
-};
-function ScoreNumber({ score, color }) {
-  const animated = AnimatedScore({ value: score, duration: 2500 });
-
-  return (
-    <Typography fontSize={22} fontWeight={700} sx={{ color: color.text }}>
-      {animated}
-    </Typography>
-  );
+function readDraft(key) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { return {}; }
 }
-export default function SubmitTask1() {
-  const [loading, setLoading] = useState(false);
-  const [loadingVocabandStructure, setloadingVocabandStructure] =
-    useState(false);
-  // Score Result
-  const [result, setResult] = useState(null);
-  // Vocab & Structure
-  const [resultImprove, setresultImprove] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const [level, setLevel] = useState("6.0-7.0");
-  //Upgrade Writing
-  const [tab, setTab] = useState(0);
-  const [loadingUpgrade, setLoadingUpgrade] = useState(false);
-  const [upgradeResult, setUpgradeResult] = useState(null);
-  //ID from Writing Index
+
+export default function WritingTestPage() {
   const { id } = useParams();
-
-  const [taskType, setTaskType] = useState("Task 1");
-  const [category, setCategory] = useState("");
-  const [type, setType] = useState("");
-  const [question, setQuestion] = useState("");
-  const [content, setContent] = useState("");
-  const [image, setImage] = useState("");
-  const [minWords, setMinWords] = useState(150);
-
-  const wordCount = useMemo(() => countWords(content), [content]);
-  const isValid = wordCount >= minWords;
+  const { state } = useLocation();
+  const { token, profile } = useAuth();
+  const [freeTask, setFreeTask] = useState(() => state?.writingDraft?.taskType === "Task 1" ? "Task 1" : "Task 2");
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    const loadData = async () => {
-      if (id) {
-        const res = await userApi.getWritingById(id);
-        setQuestion(res.data.question);
-        setImage(res.data.imageUrl);
-        setTaskType(res.data.taskType);
-        setCategory(res.data.category);
-        setType(res.data.type);
-        if (res.data.taskType === "Task 2") {
-          setMinWords(250);
-        } else {
-          setMinWords(150);
-        }
-      }
-    };
-    loadData();
-  }, [id]);
+    if (!id) return;
+    const controller = new AbortController();
+    userApi.getWritingById(id, controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setResult({ id, data });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setResult({ id, error: error.response?.status === 404 ? "Không tìm thấy đề Writing." : "Không tải được đề Writing." });
+    });
+    return () => controller.abort();
+  }, [id, retry]);
 
-  const handleScore = async () => {
-    setLoading(true);
-    setResult(null);
+  if (id && (!result || result.id !== id || result.error)) {
+    return <Container maxWidth="sm" sx={{ py: 5 }}>
+      {result?.id === id && result.error
+        ? <Alert severity="error" action={<Button onClick={() => { setResult(null); setRetry((value) => value + 1); }}>Thử lại</Button>}>{result.error}</Alert>
+        : <Typography role="status">Đang tải đề Writing…</Typography>}
+      <Button component={Link} to="/writing">Kho đề Writing</Button>
+    </Container>;
+  }
+
+  const prompt = id ? result.data : null;
+  const task = prompt?.taskType ?? freeTask;
+  const draftKey = `ielts-writing:${profile?.id ?? (token ? "account" : "guest")}:${id ?? task}`;
+  return <WritingWorkspace key={draftKey} draftKey={draftKey} task={task} prompt={prompt} token={token}
+    freeTaskChange={id ? undefined : setFreeTask} initialDraft={state?.writingDraft} />;
+}
+
+function WritingWorkspace({ draftKey, task, prompt, token, freeTaskChange, initialDraft }) {
+  const navigate = useNavigate();
+  const cached = useRef(null);
+  if (cached.current === null) cached.current = initialDraft ?? readDraft(draftKey);
+  const [essay, setEssay] = useState(cached.current.essay ?? "");
+  const [question, setQuestion] = useState(prompt?.question ?? cached.current.prompt ?? "");
+  const [duration, setDuration] = useState(null);
+  const [expired, setExpired] = useState(false);
+  const timer = usePracticeTimer(task === "Task 1" ? 20 : 40, () => setExpired(true));
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [mode, setMode] = useState("practice");
+  const [step, setStep] = useState(0);
+  const [grading, setGrading] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [savedAttempt, setSavedAttempt] = useState(null);
+  const attempt = useRef(cached.current.attemptId ?? null);
+  const busy = useRef(false);
+  const minutes = duration ?? String(timer.minutes);
+  const minimum = task === "Task 1" ? 150 : 250;
+  const wordCount = essay.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+
+  function saveDraft(text, currentQuestion, attemptId = null) {
+    try { localStorage.setItem(draftKey, JSON.stringify({ essay: text, prompt: currentQuestion, attemptId })); }
+    catch { /* The current page still retains the draft if browser storage is unavailable. */ }
+  }
+
+  async function grade() {
+    if (!wordCount || !question.trim() || busy.current || !token) return;
+    const attemptId = attempt.current ?? crypto.randomUUID();
+    attempt.current = attemptId;
+    saveDraft(essay, question, attemptId);
+    busy.current = true;
+    setGrading(true);
+    setFailure("");
+    setSavedAttempt(null);
     try {
-      // ✅ Clean content trước khi gửi
-      const cleanedContent = content
-        ?.replace(/\n+/g, " ") // bỏ xuống dòng
-        ?.replace(/\s+/g, " ") // bỏ khoảng trắng dư
-        ?.trim(); // bỏ space đầu cuối
-
-      const data = {
-        taskType: taskType,
-        taskquestion: question?.trim(),
-        taskcontent: cleanedContent,
-      };
-      const res = await userApi.getResult(data);
-
-      if (res.status) {
-        //console.log(res.data);
-        setResult(res.data);
-      } else {
-      }
-    } catch {
-    } finally {
-      setLoading(false);
-    }
-  };
-  // ================= GENERATE =================
-  const handleGenerate = async () => {
-    setloadingVocabandStructure(true);
-    setresultImprove(null);
-
-    try {
-      const data = {
-        category: category,
-        question: question,
-        level: level, // dùng state level
-      };
-
-      const res = await userApi.getvocabularyandstructure(data);
-      setresultImprove(res.data);
+      const { data } = await userApi.gradeWritingAttempt({ attemptId, writingId: prompt?.id, taskType: task, prompt: question, essay });
+      navigate(`/writing-result/${data.id}`);
     } catch (error) {
-      console.error("API Error:", error);
+      setFailure(error.response?.data?.message ?? "Không chấm được bài. Bạn có thể thử lại với bản nháp hiện tại.");
+      setSavedAttempt(error.response?.data?.attemptId ?? null);
     } finally {
-      setloadingVocabandStructure(false);
+      busy.current = false;
+      setGrading(false);
     }
-  };
+  }
 
-  // ================= COPY WORD =================
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-  };
-
-  // ================= UPGRADE WRITING =================
-  const handleUpgrade = async () => {
-    setLoadingUpgrade(true);
-    try {
-      const data = {
-        taskType: taskType,
-        taskTopic: type,
-        taskcontent: content,
-        taskquestion: question,
-      };
-      const res = await userApi.getUpgradeWriting(data);
-      setUpgradeResult(res.data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoadingUpgrade(false);
-    }
-  };
-  const SectionCard = styled(Paper)(({ theme }) => ({
-    padding: 24,
-    borderRadius: 16,
-    background: "#ffffff",
-    border: "1px solid rgba(15,23,42,.06)",
-    transition: "all .2s ease",
-    "&:hover": {
-      boxShadow: "0 8px 24px rgba(15,23,42,.08)",
-    },
-  }));
-  const ScoreChip = styled(Chip)(({ score }) => ({
-    fontWeight: 600,
-    backgroundColor:
-      score >= 7 ? "#16A34A" : score >= 5 ? "#F59E0B" : "#DC2626",
-    color: "#fff",
-  }));
-  const getBandColor = (score) => {
-    if (score >= 7) {
-      return {
-        bg: "#DCFCE7", // green-100
-        text: "#166534", // green-800
-      };
-    }
-    if (score >= 5) {
-      return {
-        bg: "#FEF9C3", // yellow-100
-        text: "#854D0E", // yellow-800
-      };
-    }
-    return {
-      bg: "#FEE2E2", // red-100
-      text: "#991B1B", // red-800
-    };
-  };
   return (
-    <Fade in timeout={500}>
-      <Box sx={{ minHeight: "100vh", bgcolor: "#F8FAFC", py: 6 }}>
+    <Box sx={{ bgcolor: "#F6F8FC", minHeight: "100dvh" }}>
+      <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: "1px solid #E2E8F0" }}>
         <Container maxWidth="xl">
-          <Grid container spacing={4}>
-            {/* ===== LEFT: WRITING AREA ===== */}
-            <Grid
-              size={{ xs: 12, md: 7 }}
-              sx={{
-                mx: { md: result ? 0 : "auto" },
-              }}
-            >
-              {/* FORM CARD */}
-              <Card
-                sx={{
-                  borderRadius: 4,
-                  ...(result && {
-                    position: { md: "sticky" },
-                    top: 24,
-                    height: { md: "calc(100vh - 48px)" },
-                    overflowY: "auto",
-                  }),
-                }}
-              >
-                <CardContent>
-                  {/* HEADER */}
-                  <Box mb={4}>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <BarChartRoundedIcon sx={{ color: "#0EA5E9" }} />
-                      <Typography variant="h5" fontWeight={700}>
-                        {taskType === "Task 1"
-                          ? "Nộp bài Writing Task 1"
-                          : "Nộp bài Writing Task 2"}
-                      </Typography>
-                    </Box>
-
-                    <Typography color="text.secondary" mt={1}>
-                      {taskType === "Task 1"
-                        ? "Mô tả biểu đồ, bảng số liệu hoặc quy trình"
-                        : "Nếu ý kiến, thảo luận về đề tài"}
-                    </Typography>
-                  </Box>
-                  {/* INFO */}
-                  <Card
-                    sx={{
-                      mb: 3,
-                      borderRadius: 4,
-                      bgcolor: "#FFFFFF",
-                    }}
-                  >
-                    <CardContent>
-                      <Typography fontSize={14}>
-                        Task 1 yêu cầu tối thiểu <strong>{minWords} từ</strong>.
-                        Bạn nên mô tả các xu hướng chính và so sánh dữ liệu.
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                  {/* FORM */}
-                  <Card sx={{ borderRadius: 4 }}>
-                    <CardContent>
-                      <Typography fontWeight={600} mb={2}>
-                        Thông tin bài viết
-                      </Typography>
-
-                      {/* TITLE */}
-                      <TextField
-                        fullWidth
-                        multiline
-                        minRows={3}
-                        label="Đề bài / Chủ đề"
-                        placeholder="VD: The chart below shows the percentage of households..."
-                        value={question}
-                        onChange={(e) => setQuestion(e.target.value)}
-                        sx={{ mb: 3 }}
-                      />
-                      {taskType === "Task 1" && (
-                        <Box display="flex" justifyContent="center" mb={3}>
-                          <CardMedia
-                            component="img"
-                            image={image}
-                            alt="Lỗi hiển thị ảnh"
-                            sx={{
-                              maxWidth: "100%",
-                              maxHeight: 500,
-                              height: "auto",
-                              objectFit: "contain",
-                              borderRadius: 2,
-                            }}
-                          />
-                        </Box>
-                      )}
-
-                      {/* CONTENT */}
-
-                      <Box position="relative">
-                        {!result ? (
-                          <>
-                            <TextField
-                              fullWidth
-                              multiline
-                              minRows={12}
-                              placeholder="Write your response here..."
-                              value={content}
-                              onChange={(e) => setContent(e.target.value)}
-                              sx={{
-                                "& textarea": {
-                                  fontFamily: "monospace",
-                                  fontSize: 14,
-                                },
-                              }}
-                            />
-                            {/* WORD COUNT */}
-                            <Chip
-                              label={`${wordCount} / ${minWords} từ`}
-                              color={
-                                wordCount === 0
-                                  ? "default"
-                                  : isValid
-                                    ? "success"
-                                    : "warning"
-                              }
-                              size="small"
-                              sx={{
-                                position: "absolute",
-                                right: 12,
-                                bottom: 12,
-                                fontWeight: 600,
-                              }}
-                            />
-                          </>
-                        ) : (
-                          <Paper
-                            elevation={0}
-                            sx={{
-                              border: "1px solid rgba(15,23,42,.08)",
-                              borderRadius: 3,
-                              overflow: "hidden",
-                            }}
-                          >
-                            {/* ===== Tabs Header ===== */}
-                            <Tabs
-                              value={tab}
-                              onChange={(e, newValue) => setTab(newValue)}
-                              variant="fullWidth"
-                              sx={{
-                                borderBottom: "1px solid rgba(15,23,42,.08)",
-                              }}
-                            >
-                              <Tab label="Chấm lỗi" />
-                              <Tab
-                                disabled
-                                label="Nâng cấp bài (Coming soon)"
-                              />
-                            </Tabs>
-                            {/* ================= TAB 1 ================= */}
-                            {tab === 0 && (
-                              <Box p={3}>
-                                <Box
-                                  sx={{
-                                    whiteSpace: "pre-wrap",
-                                    fontFamily: "monospace",
-                                    fontSize: 14,
-                                    lineHeight: 1.7,
-                                    p: 2,
-                                    border: "1px solid rgba(15,23,42,.1)",
-                                    borderRadius: 2,
-                                    bgcolor: "#fff",
-                                  }}
-                                >
-                                  {renderCorrectedContent(
-                                    content,
-                                    result?.correct,
-                                  )}
-                                </Box>
-                              </Box>
-                            )}
-
-                            {/* ================= TAB 2 ================= */}
-                            {tab === 1 && (
-                              <Box
-                                p={4}
-                                sx={{
-                                  minHeight: 300,
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                }}
-                              >
-                                {!upgradeResult && (
-                                  <>
-                                    <Typography
-                                      variant="h6"
-                                      fontWeight={600}
-                                      mb={3}
-                                      textAlign="center"
-                                    >
-                                      Nâng cấp bài viết lên Band 7.0–8.0
-                                    </Typography>
-
-                                    <Button
-                                      variant="contained"
-                                      size="large"
-                                      startIcon={
-                                        loadingUpgrade ? (
-                                          <CircularProgress
-                                            size={20}
-                                            color="inherit"
-                                          />
-                                        ) : (
-                                          <UpgradeIcon />
-                                        )
-                                      }
-                                      onClick={handleUpgrade}
-                                      disabled={loadingUpgrade}
-                                      sx={{
-                                        px: 5,
-                                        py: 1.5,
-                                        borderRadius: 3,
-                                        textTransform: "none",
-                                        fontSize: 16,
-                                      }}
-                                    >
-                                      {loadingUpgrade
-                                        ? "Đang nâng cấp..."
-                                        : "Nâng cấp bài"}
-                                    </Button>
-                                  </>
-                                )}
-
-                                {/* ===== Sau khi có kết quả ===== */}
-                                {upgradeResult && (
-                                  <Box
-                                    sx={{
-                                      width: "100%",
-                                      whiteSpace: "pre-wrap",
-                                      fontSize: 15,
-                                      lineHeight: 1.8,
-                                      p: 3,
-                                      border: "1px solid rgba(15,23,42,.1)",
-                                      borderRadius: 2,
-                                      bgcolor: "#fff",
-                                    }}
-                                  >
-                                    {upgradeResult.improvedEssay}
-                                  </Box>
-                                )}
-                              </Box>
-                            )}
-                          </Paper>
-                        )}
-                      </Box>
-                      <Typography fontSize={13} color="text.secondary" mt={1}>
-                        Sử dụng font monospace để dễ đọc và kiểm tra lỗi
-                      </Typography>
-
-                      {/* ACTION */}
-                      {result === null && (
-                        <Box mt={4} textAlign="right">
-                          <Button
-                            variant="contained"
-                            onClick={handleScore}
-                            disabled={!isValid}
-                            sx={{
-                              bgcolor: "#0EA5E9",
-                              textTransform: "none",
-                              borderRadius: 3,
-                              px: 4,
-                              "&:hover": {
-                                bgcolor: "#0284C7",
-                              },
-                            }}
-                          >
-                            {loading ? "🤖 AI đang chấm..." : " Nộp bài"}
-                          </Button>
-                        </Box>
-                      )}
-
-                      {loading && (
-                        <Box mt={3}>
-                          <LinearProgress />
-                          <Typography mt={2} color="text.secondary">
-                            AI is analyzing Task Response, Coherence, Vocabulary
-                            and Grammar...
-                          </Typography>
-                        </Box>
-                      )}
-                    </CardContent>
-                  </Card>
-                </CardContent>
-              </Card>
-            </Grid>
-            {/* ===== RIGHT: RESULT PANEL ===== */}
-            {result && (
-              <>
-                <Grid size={{ xs: 12, md: 5 }}>
-                  {/* Score Result */}
-                  {result && (
-                    <Box
-                      sx={{
-                        position: { md: "sticky" },
-                        top: 24,
-                      }}
-                    >
-                      <Fade in={!!result}>
-                        <Box>
-                          {result && (
-                            <>
-                              {/* OVERALL SCORE */}
-                              <SectionCard>
-                                <Typography
-                                  variant="h5"
-                                  fontWeight={700}
-                                  mb={3}
-                                >
-                                  Overall Band Score
-                                </Typography>
-
-                                <ScoreChip
-                                  label={`Band ${result.overall}`}
-                                  score={result.overall}
-                                />
-
-                                <Grid container spacing={2} mt={2}>
-                                  {["tr", "cc", "lr", "gra"].map((key) => {
-                                    const score = result[key];
-                                    const color = getBandColor(score);
-
-                                    return (
-                                      <Grid size={{ xs: 6, md: 3 }} key={key}>
-                                        <Paper
-                                          sx={{
-                                            p: 2,
-                                            borderRadius: 3,
-                                            bgcolor: color.bg,
-                                            textAlign: "center",
-                                            transition: "0.3s",
-                                          }}
-                                        >
-                                          <Typography
-                                            fontWeight={600}
-                                            sx={{ color: color.text }}
-                                          >
-                                            {key.toUpperCase()}
-                                          </Typography>
-
-                                          <ScoreNumber
-                                            score={score}
-                                            color={color}
-                                          />
-                                        </Paper>
-                                      </Grid>
-                                    );
-                                  })}
-                                </Grid>
-                              </SectionCard>
-
-                              <SectionCard sx={{ mt: 3 }}>
-                                {/* DETAIL SECTIONS */}
-                                <Box mt={4}>
-                                  {[
-                                    {
-                                      title: "Task Response",
-                                      key: "tr",
-                                      data: result.trDetail,
-                                    },
-                                    {
-                                      title: "Coherence & Cohesion",
-                                      key: "cc",
-                                      data: result.ccDetail,
-                                    },
-                                    {
-                                      title: "Lexical Resource",
-                                      key: "lr",
-                                      data: result.lrDetail,
-                                    },
-                                    {
-                                      title: "Grammatical Range & Accuracy",
-                                      key: "gra",
-                                      data: result.graDetail,
-                                    },
-                                  ].map((section, index) => (
-                                    <Box key={index} mb={4}>
-                                      {/* ===== Title + Band ===== */}
-                                      <Box
-                                        display="flex"
-                                        justifyContent="space-between"
-                                        mb={1}
-                                      >
-                                        <Typography
-                                          fontWeight={700}
-                                          fontSize={18}
-                                        >
-                                          {section.title}
-                                        </Typography>
-
-                                        {/* Band tổng của tiêu chí */}
-                                        <Typography fontWeight={700}>
-                                          Band{" "}
-                                          {section.data.json?.[section.key]}
-                                        </Typography>
-                                      </Box>
-
-                                      {/* ===== Description ===== */}
-                                      {/* <Typography color="text.secondary" mb={2}>
-                                      {section.data.description}
-                                    </Typography> */}
-                                      <AnimatedDescription
-                                        text={section.data.description}
-                                      />
-
-                                      {/* ===== Table from json.detail ===== */}
-                                      <Box
-                                        sx={{
-                                          border:
-                                            "1px solid rgba(15,23,42,.08)",
-                                          borderRadius: 2,
-                                          overflow: "hidden",
-                                        }}
-                                      >
-                                        {/* Header */}
-                                        <Box
-                                          sx={{
-                                            display: "grid",
-                                            gridTemplateColumns: "2fr 1fr",
-                                            bgcolor: "#F8FAFC",
-                                            fontWeight: 600,
-                                          }}
-                                        >
-                                          <Box p={1}>Sub Criteria</Box>
-                                          <Box p={1} textAlign="center">
-                                            Score
-                                          </Box>
-                                        </Box>
-
-                                        {/* Rows */}
-                                        {Object.entries(
-                                          section.data.json?.detail || {},
-                                        ).map(([key, value], i) => (
-                                          <Box
-                                            key={i}
-                                            sx={{
-                                              display: "grid",
-                                              gridTemplateColumns: "2fr 1fr",
-                                              borderTop:
-                                                "1px solid rgba(15,23,42,.08)",
-                                            }}
-                                          >
-                                            <Box p={1}>
-                                              {key.replace(/([A-Z])/g, " $1")}
-                                            </Box>
-
-                                            <Box
-                                              p={1}
-                                              textAlign="center"
-                                              fontWeight={600}
-                                            >
-                                              {value}
-                                            </Box>
-                                          </Box>
-                                        ))}
-                                      </Box>
-                                    </Box>
-                                  ))}
-                                </Box>
-                              </SectionCard>
-                              {/* CORRECT */}
-                              <SectionCard sx={{ mt: 3 }}>
-                                {renderCorrectTable(result.correct)}
-                              </SectionCard>
-                              {/* Vocab and Structure Generate */}
-                              <SectionCard
-                                elevation={0}
-                                sx={{
-                                  p: 3,
-                                  borderRadius: 3,
-                                  border: "1px solid rgba(15,23,42,.08)",
-
-                                  mt: 3,
-                                }}
-                              >
-                                {/* ================= TITLE ================= */}
-                                <Typography
-                                  variant="h6"
-                                  fontWeight={600}
-                                  gutterBottom
-                                >
-                                  📚 Học thêm từ vựng và ngữ pháp
-                                </Typography>
-
-                                {/* ================= CONTROLS ================= */}
-                                <Stack spacing={2}>
-                                  <FormControl fullWidth size="small">
-                                    <InputLabel>Chọn Level</InputLabel>
-                                    <Select
-                                      value={level}
-                                      label="Chọn Level"
-                                      onChange={(e) => setLevel(e.target.value)}
-                                    >
-                                      <MenuItem value="5.0-6.0">
-                                        5.0 - 6.0
-                                      </MenuItem>
-                                      <MenuItem value="6.0-7.0">
-                                        6.0 - 7.0
-                                      </MenuItem>
-                                      <MenuItem value="7.0-8.0">
-                                        7.0 - 8.0
-                                      </MenuItem>
-                                    </Select>
-                                  </FormControl>
-
-                                  <Button
-                                    variant="contained"
-                                    onClick={handleGenerate}
-                                    disabled={loadingVocabandStructure}
-                                  >
-                                    {loadingVocabandStructure ? (
-                                      <CircularProgress size={22} />
-                                    ) : (
-                                      "Generate"
-                                    )}
-                                  </Button>
-                                </Stack>
-
-                                {/* ================= RESULT - Vocab & Structure ================= */}
-
-                                {resultImprove && (
-                                  <>
-                                    <Divider sx={{ my: 3 }} />
-
-                                    <Typography
-                                      variant="subtitle1"
-                                      fontWeight={700}
-                                    >
-                                      Topic: {resultImprove.topic}
-                                    </Typography>
-
-                                    <Typography
-                                      variant="subtitle2"
-                                      color="primary"
-                                      gutterBottom
-                                    >
-                                      Band: {resultImprove.band}
-                                    </Typography>
-
-                                    {/* ================= VOCABULARY ================= */}
-                                    <Typography variant="h6" sx={{ mt: 2 }}>
-                                      📘 Vocabulary
-                                    </Typography>
-
-                                    <Stack spacing={2} mt={1}>
-                                      {resultImprove.vocabulary?.map(
-                                        (item, index) => (
-                                          <Box
-                                            key={index}
-                                            sx={{
-                                              p: 2,
-                                              borderRadius: 3,
-                                              border: "1px solid #eee",
-                                              bgcolor: "#ffffff",
-                                              transition: "all 0.3s ease",
-                                              cursor: "pointer",
-                                              "&:hover": {
-                                                transform:
-                                                  "translateY(-4px) scale(1.02)",
-                                                boxShadow:
-                                                  "0 10px 25px rgba(0,0,0,0.08)",
-                                              },
-                                            }}
-                                          >
-                                            <Stack
-                                              direction="row"
-                                              justifyContent="space-between"
-                                              alignItems="center"
-                                            >
-                                              <Typography
-                                                fontWeight={700}
-                                                fontSize={17}
-                                              >
-                                                {item.word} (
-                                                {item.part_of_speech})
-                                              </Typography>
-
-                                              <IconButton
-                                                size="small"
-                                                onClick={() =>
-                                                  handleCopy(item.word)
-                                                }
-                                              >
-                                                <ContentCopyIcon fontSize="small" />
-                                              </IconButton>
-                                            </Stack>
-
-                                            <Typography
-                                              variant="body2"
-                                              color="text.secondary"
-                                            >
-                                              🔊 {item.pronounce}
-                                            </Typography>
-
-                                            <Typography variant="body2" mt={1}>
-                                              <strong>Meaning (EN):</strong>{" "}
-                                              {item.meaning_en}
-                                            </Typography>
-
-                                            <Typography variant="body2">
-                                              <strong>Meaning (VI):</strong>{" "}
-                                              {item.meaning_vi}
-                                            </Typography>
-
-                                            <Typography
-                                              variant="body2"
-                                              mt={1}
-                                              fontStyle="italic"
-                                            >
-                                              {item.example_sentence}
-                                            </Typography>
-                                          </Box>
-                                        ),
-                                      )}
-                                    </Stack>
-
-                                    {/* ================= STRUCTURES ================= */}
-                                    <Typography variant="h6" sx={{ mt: 4 }}>
-                                      🧠 Structures
-                                    </Typography>
-
-                                    <Stack spacing={2} mt={1}>
-                                      {resultImprove.structures?.map(
-                                        (item, index) => (
-                                          <Box
-                                            key={index}
-                                            sx={{
-                                              p: 2,
-                                              borderRadius: 3,
-                                              border: "1px solid #eee",
-                                              bgcolor: "#f5f7ff",
-                                            }}
-                                          >
-                                            <Typography fontWeight={700}>
-                                              {item.structure_name}
-                                            </Typography>
-
-                                            <Typography variant="body2" mt={1}>
-                                              <strong>Pattern:</strong>{" "}
-                                              {item.pattern}
-                                            </Typography>
-
-                                            <Typography variant="body2">
-                                              <strong>Meaning:</strong>{" "}
-                                              {item.meaning}
-                                            </Typography>
-
-                                            <Typography variant="body2" mt={1}>
-                                              <strong>Example:</strong>{" "}
-                                              {item.example}
-                                            </Typography>
-                                          </Box>
-                                        ),
-                                      )}
-                                    </Stack>
-                                  </>
-                                )}
-
-                                {/* ================= SNACKBAR ================= */}
-                                <Snackbar
-                                  open={copied}
-                                  autoHideDuration={1500}
-                                  onClose={() => setCopied(false)}
-                                  message="Copied to clipboard!"
-                                />
-                              </SectionCard>
-                            </>
-                          )}
-                        </Box>
-                      </Fade>
-                    </Box>
-                  )}
-                </Grid>
-              </>
-            )}
-          </Grid>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap" sx={{ py: 1 }}>
+            <Stack direction="row" alignItems="center" gap={1}>
+              <Button component={Link} to="/writing">Kho đề</Button>
+              <Typography component="h1" fontWeight={850}>IELTS Writing · {task}</Typography>
+            </Stack>
+            <Stack direction="row" gap={1} alignItems="center">
+              <Button variant="outlined" disabled={!timer.started || expired} onClick={() => setTimerOpen(true)}
+                aria-label={`Chỉnh thời gian, còn ${formatTime(timer.remaining)}`} sx={{ fontVariantNumeric: "tabular-nums" }}>{formatTime(timer.remaining)}</Button>
+              <Chip label={`${wordCount} / ${minimum} từ`} color={wordCount >= minimum ? "success" : "default"} />
+            </Stack>
+          </Stack>
         </Container>
-      </Box>
-    </Fade>
+      </AppBar>
+      <Container maxWidth="xl" sx={{ py: 2.5 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: { md: "minmax(0, 2fr) minmax(0, 3fr)" }, gap: 2 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, minWidth: 0 }}>
+            {freeTaskChange && !timer.started && <TextField select size="small" label="Task" value={task}
+              onChange={(event) => freeTaskChange(event.target.value)} sx={{ minWidth: 130, mb: 1.5 }}>
+              <MenuItem value="Task 1">Task 1</MenuItem><MenuItem value="Task 2">Task 2</MenuItem>
+            </TextField>}
+            <Typography component="h2" fontWeight={850}>{prompt?.title || "Đề bài"}</Typography>
+            {prompt ? <Typography sx={{ whiteSpace: "pre-wrap", my: 1 }}>{question}</Typography> :
+              <TextField fullWidth multiline minRows={3} label="Nhập đề bài" value={question} disabled={expired || grading}
+                onChange={(event) => { setQuestion(event.target.value); attempt.current = null; saveDraft(essay, event.target.value); }} sx={{ my: 1 }} />}
+            {prompt?.imageUrl && <>
+              <Button onClick={() => setImageOpen(true)} aria-label="Phóng to hình đề" sx={{ p: 0, width: "100%" }}>
+                <Box component="img" src={exerciseImageUrl(prompt.imageUrl)} alt="Hình đề Task 1" sx={{ display: "block", maxWidth: "100%", maxHeight: "52dvh", objectFit: "contain" }} />
+              </Button>
+              <Dialog open={imageOpen} onClose={() => setImageOpen(false)} maxWidth="lg">
+                <DialogTitle>Hình đề Task 1</DialogTitle>
+                <DialogContent><Box component="img" alt="Hình đề Task 1" src={exerciseImageUrl(prompt.imageUrl)} sx={{ maxWidth: "100%", maxHeight: "76dvh" }} /></DialogContent>
+                <DialogActions><Button onClick={() => setImageOpen(false)}>Đóng</Button></DialogActions>
+              </Dialog>
+            </>}
+            <Alert severity="info" sx={{ mt: 1 }}>Viết ít nhất {minimum} từ.</Alert>
+          </Paper>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, minWidth: 0 }}>
+            <ToggleButtonGroup size="small" exclusive value={mode} aria-label="Chế độ viết"
+              onChange={(_, value) => { if (value) setMode(value); }} sx={{ mb: 1.5 }}>
+              <ToggleButton value="practice">Tự viết</ToggleButton><ToggleButton value="guided">Hướng dẫn từng bước</ToggleButton>
+            </ToggleButtonGroup>
+            {mode === "guided" && (
+              <Paper variant="outlined" sx={{ p: 1.25, mb: 1.5, bgcolor: "#F0F9FF" }}>
+                <Typography fontWeight={800}>{guidance[task][step][0]}</Typography>
+                <Typography variant="body2">{guidance[task][step][1]}</Typography>
+                <Stack direction="row" spacing={1}>
+                  <Button size="small" disabled={!step} onClick={() => setStep((value) => value - 1)}>Bước trước</Button>
+                  <Button size="small" disabled={step === guidance[task].length - 1} onClick={() => setStep((value) => value + 1)}>Tiếp theo</Button>
+                </Stack>
+              </Paper>
+            )}
+            {!timer.started ? (
+              <Box sx={{ maxWidth: 330, mb: 1.5 }}>
+                <PracticeTimeField value={minutes} onChange={setDuration} />
+                <Button variant="contained" sx={{ mt: 1 }} disabled={!isValidPracticeMinutes(minutes)}
+                  onClick={() => timer.start(minutes)}>Bắt đầu làm bài</Button>
+              </Box>
+            ) : expired && <Alert severity="info" sx={{ mb: 1.5 }}>Đã hết giờ. Bạn vẫn có thể nộp bản đã viết.</Alert>}
+            <TextField fullWidth multiline minRows={14} label="Bài viết" value={essay}
+              onChange={(event) => {
+                setEssay(event.target.value);
+                attempt.current = null;
+                saveDraft(event.target.value, question);
+              }}
+              slotProps={{ htmlInput: { maxLength: 15000, readOnly: !timer.started || expired || grading, spellCheck: false } }} />
+            {wordCount > 0 && wordCount < minimum && <Typography variant="caption" color="warning.dark">Bài còn thiếu {minimum - wordCount} từ so với yêu cầu IELTS.</Typography>}
+            {failure && <Alert severity="error" sx={{ mt: 1.25 }} action={savedAttempt ? <Button component={Link} to={`/writing-result/${savedAttempt}`}>Xem bài đã lưu</Button> : undefined}>{failure}</Alert>}
+            <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mt: 1.5 }}>
+              {token
+                ? <Button variant="contained" disabled={!timer.started || !wordCount || !question.trim() || grading}
+                    onClick={grade}>{grading ? "Đang chấm…" : "Nộp và chấm bài"}</Button>
+                 : <Button component={Link} to="/login" variant="contained" state={{
+                    from: { pathname: prompt ? `/writingtest/${prompt.id}` : "/writingtest" },
+                    writingDraft: { essay, prompt: question, taskType: task },
+                  }}>Đăng nhập để chấm bài</Button>}
+              <Button component={Link} to="/history">Lịch sử Writing</Button>
+            </Stack>
+          </Paper>
+        </Box>
+      </Container>
+      {timerOpen && timer.remaining > 0 && <PracticeTimeDialog minutes={timer.minutes} onExtend={timer.extend} onClose={() => setTimerOpen(false)} />}
+    </Box>
   );
 }
 
-/* ================= HELPER COMPONENTS ================= */
+export function WritingResultPage() {
+  const { id } = useParams();
+  const [loaded, setLoaded] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const quoteRef = useRef(null);
+  useEffect(() => {
+    if (selected) quoteRef.current?.scrollIntoView({ block: "center" });
+  }, [selected]);
+  useEffect(() => {
+    const controller = new AbortController();
+    userApi.getWritingAttempt(id, controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setLoaded({ id, data });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setLoaded({ id, error: error.response?.status === 401 ? "Hãy đăng nhập để xem kết quả." : "Không tải được kết quả Writing." });
+    });
+    return () => controller.abort();
+  }, [id]);
 
-const renderCorrectTable = (data) => {
-  if (!data || data.length === 0) return null;
+  if (!loaded || loaded.id !== id || loaded.error) return <Container maxWidth="sm" sx={{ py: 4 }}>
+    {loaded?.id === id && loaded.error ? <Alert severity="error">{loaded.error}</Alert> : <Typography role="status">Đang tải kết quả…</Typography>}
+    <Button component={Link} to="/history">Lịch sử Writing</Button>
+  </Container>;
 
-  const getLevelColor = (level) => {
-    switch (level) {
-      case "red":
-        return { bg: "#fee2e2", color: "#dc2626" };
-      case "yellow":
-        return { bg: "#fef9c3", color: "#ca8a04" };
-      case "blue":
-        return { bg: "#dbeafe", color: "#2563eb" };
-      default:
-        return { bg: "#f1f5f9", color: "#334155" };
-    }
-  };
-
+  const data = loaded.data;
+  const result = data.result;
+  const labels = names(data.taskType);
+  const correction = selected?.id === id ? selected.item : null;
+  const retryPath = data.writingId ? `/writingtest/${data.writingId}` : "/writingtest";
   return (
-    <Box mb={4}>
-      <Typography fontWeight={700} fontSize={18} mb={2}>
-        Corrections
-      </Typography>
-
-      <Box
-        sx={{
-          border: "1px solid rgba(15,23,42,.08)",
-          borderRadius: 2,
-          overflow: "hidden",
-        }}
-      >
-        {data.map((item, index) => {
-          const levelStyle = getLevelColor(item.level);
-
-          return (
-            <Box
-              key={index}
-              sx={{
-                p: 2,
-                borderTop:
-                  index !== 0 ? "1px solid rgba(15,23,42,.08)" : "none",
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.2,
-              }}
-            >
-              {/* Top Row: Type + Level */}
-              <Box display="flex" gap={1} alignItems="center">
-                <Box
-                  sx={{
-                    px: 1.2,
-                    py: 0.3,
-                    borderRadius: 1,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    backgroundColor: levelStyle.bg,
-                    color: levelStyle.color,
-                  }}
-                >
-                  {item.type}
-                </Box>
-
-                <Typography fontSize={12} color="text.secondary">
-                  {item.level.toUpperCase()}
-                </Typography>
-              </Box>
-
-              {/* Wrong */}
-              <Box>
-                <Typography fontSize={13} color="text.secondary">
-                  Original
-                </Typography>
-                <Typography
-                  sx={{
-                    textDecoration:
-                      item.level === "red" ? "line-through" : "none",
-                    color: item.level === "red" ? "#dc2626" : "text.primary",
-                    fontWeight: 500,
-                  }}
-                >
-                  {item.wrong}
-                </Typography>
-              </Box>
-
-              {/* Fix */}
-              <Box>
-                <Typography fontSize={13} color="text.secondary">
-                  Corrected
-                </Typography>
-                <Typography
-                  sx={{
-                    color: "#16a34a",
-                    fontWeight: 600,
-                  }}
-                >
-                  {item.fix}
-                </Typography>
-              </Box>
-
-              {/* Explanation */}
-              <Box>
-                <Typography fontSize={13} color="text.secondary">
-                  Explanation
-                </Typography>
-                <Typography fontSize={14} lineHeight={1.6}>
-                  {item.explain}
-                </Typography>
-              </Box>
-            </Box>
-          );
-        })}
-      </Box>
+    <Box sx={{ minHeight: "100dvh", bgcolor: "#F6F8FC" }}>
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>
+          <Button component={Link} to="/writing">Kho đề</Button>
+          <Button component={Link} to="/history">Lịch sử Writing</Button>
+          <Button component={Link} to={retryPath} state={{ writingDraft: {
+            essay: data.essay, prompt: data.prompt, taskType: data.taskType, attemptId: result ? undefined : data.id,
+          } }}>{result ? "Viết lại" : "Thử chấm lại"}</Button>
+        </Stack>
+        <Typography component="h1" variant="h5" fontWeight={850} sx={{ mb: 1 }}>{data.title}</Typography>
+        <Chip label={`${data.taskType} · ${data.wordCount} từ`} sx={{ mb: 2 }} />
+        {result && <Chip color="primary" label={`Band ước lượng ${result.overall.toFixed(1)}`} sx={{ ml: 1, mb: 2 }} />}
+        {!result && <Alert severity="info" sx={{ mb: 2 }}>{data.status === "grading" ? "Bài đang được chấm." : "Bài đã lưu và chưa có điểm."}</Alert>}
+        {result?.evidence === "reference" && <Alert severity="info" sx={{ mb: 2 }}>Task 1 được đối chiếu với dữ liệu mô tả của hình đề.</Alert>}
+        <Box sx={{ display: "grid", gridTemplateColumns: { md: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, minWidth: 0 }}>
+            <Typography component="h2" fontWeight={800}>Đề bài</Typography>
+            <Typography sx={{ whiteSpace: "pre-wrap", mb: 1 }}>{data.prompt}</Typography>
+            {data.imageUrl && <Box component="img" src={exerciseImageUrl(data.imageUrl)} alt="Hình đề Task 1" sx={{ display: "block", maxWidth: "100%", maxHeight: "42dvh", mb: 2 }} />}
+            <Typography component="h2" fontWeight={800}>Bài viết</Typography>
+            <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }} component="p">
+              {correction ? <>
+                {data.essay.slice(0, correction.offset)}
+                <Box ref={quoteRef} component="mark" sx={{ bgcolor: "#FFEB3B" }}>{correction.quote}</Box>
+                {data.essay.slice(correction.offset + correction.quote.length)}
+              </> : data.essay}
+            </Typography>
+          </Paper>
+          {result && <Stack spacing={1.25}>
+            {Object.entries(result.criteria).map(([key, criterion]) => (
+              <Paper key={key} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                  <Typography component="h2" fontWeight={800}>{labels[key]}</Typography><Chip size="small" label={criterion.band.toFixed(1)} />
+                </Stack>
+                <Typography variant="body2" sx={{ mt: 0.75 }}>{criterion.feedback}</Typography>
+              </Paper>
+            ))}
+            {!!result.corrections.length && <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+              <Typography component="h2" fontWeight={800}>Gợi ý sửa bài</Typography>
+              {result.corrections.map((item, index) => <Box key={index} sx={{ mt: 1 }}>
+                <Button size="small" onClick={() => setSelected({ id, item })} sx={{ textTransform: "none", textAlign: "left" }}>{item.quote}</Button>
+                <Typography variant="body2" fontWeight={700}>{item.suggestion}</Typography>
+                {item.explanation && <Typography variant="body2" color="text.secondary">{item.explanation}</Typography>}
+              </Box>)}
+            </Paper>}
+          </Stack>}
+        </Box>
+      </Container>
     </Box>
   );
-};
+}
+

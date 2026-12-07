@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import api from "@/api/axiosClient.jsx";
 const AuthContext = createContext(null);
+const normalizeProfile = (value) => value ? { ...value, fullname: value.fullname ?? value.fullName, role: value.role?.toLowerCase() } : null;
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem("token") || "");
@@ -31,7 +32,7 @@ export function AuthProvider({ children }) {
         }
         // Backend bạn cần có endpoint /auth/me
         const res = await api.get("/auth/me");
-        setProfile(res.data.user);
+        setProfile(normalizeProfile(res.data.user ?? res.data));
       } catch (err) {
         console.log("AuthenContext", err);
         // token lỗi/hết hạn
@@ -58,7 +59,7 @@ export function AuthProvider({ children }) {
 
     // nếu backend trả user luôn
     if (res?.data?.user) {
-      setProfile(res.data.user);
+      setProfile(normalizeProfile(res.data.user));
       localStorage.setItem(
         "profile",
         JSON.stringify({
@@ -88,8 +89,8 @@ export function AuthProvider({ children }) {
     setProfile(null);
   };
 
-  const signInWithGoogle = async (idToken) => {
-    const res = await api.post("/auth/google-login", { idToken });
+  const signInWithGoogle = async (idToken, password) => {
+    const res = await api.post("/auth/google-login", { idToken, password });
     const jwt = res?.data.token;
     if (!jwt) throw new Error("Backend không trả token");
 
@@ -98,7 +99,7 @@ export function AuthProvider({ children }) {
 
     // nếu backend trả user luôn
     if (res?.data?.user) {
-      setProfile(res.data.user);
+      setProfile(normalizeProfile(res.data.user));
       localStorage.setItem(
         "profile",
         JSON.stringify({

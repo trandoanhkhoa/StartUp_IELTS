@@ -97,8 +97,7 @@ function BandChip({ band = 0 }) {
 }
 
 export default function AppLayout({ children }) {
-  const { signOut, isAdmin } = useAuth();
-  const profile = JSON.parse(localStorage.getItem("profile")) || null;
+  const { profile, signOut, isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -147,12 +146,12 @@ export default function AppLayout({ children }) {
               border: "1px solid rgba(14,165,233,0.20)",
             }}
           >
-            <EditNoteRoundedIcon sx={{ color: "primary.main" }} />
+            <Box component="img" src="/pen-ielts/app-icon.png" alt="" width={36} height={36} sx={{ borderRadius: 2 }} />
           </Box>
 
           <Box>
             <Typography fontWeight={800} fontSize={14} lineHeight={1.2}>
-              IELTS Grader
+              Pen IELTS
             </Typography>
             <Typography fontSize={12} color="text.secondary">
               Task 1 · Task 2

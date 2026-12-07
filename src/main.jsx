@@ -7,17 +7,18 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { muiTheme } from "@/themes/index.jsx";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-const clientId =
-  "407056451916-apnlb122ceks1rkfr9t9m28g8e6tjnfg.apps.googleusercontent.com";
+const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const app = (
+  <React.StrictMode>
+    <AuthProvider>
+      <ThemeProvider theme={muiTheme}>
+        <CssBaseline />
+        <App />
+      </ThemeProvider>
+    </AuthProvider>
+  </React.StrictMode>
+);
+
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <GoogleOAuthProvider clientId={clientId}>
-    <React.StrictMode>
-      <AuthProvider>
-        <ThemeProvider theme={muiTheme}>
-          <CssBaseline />
-          <App />
-        </ThemeProvider>
-      </AuthProvider>
-    </React.StrictMode>
-  </GoogleOAuthProvider>,
+  clientId ? <GoogleOAuthProvider clientId={clientId}>{app}</GoogleOAuthProvider> : app,
 );
