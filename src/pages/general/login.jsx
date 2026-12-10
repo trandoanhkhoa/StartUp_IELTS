@@ -348,7 +348,7 @@ export default function LoginPage() {
                       hoặc
                     </Typography>
                   </Divider>
-                  {import.meta.env.VITE_GOOGLE_CLIENT_ID && !loading && !googleCredential && (
+                  {import.meta.env.GOOGLE_CLIENT_ID && !loading && !googleCredential && (
                     <GoogleLogin
                       onSuccess={({ credential }) => {
                         if (credential) handleGoogleLogin(credential);

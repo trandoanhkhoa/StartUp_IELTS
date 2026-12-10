@@ -7,7 +7,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import { muiTheme } from "@/themes/index.jsx";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const clientId = import.meta.env.GOOGLE_CLIENT_ID;
 const app = (
   <React.StrictMode>
     <AuthProvider>
