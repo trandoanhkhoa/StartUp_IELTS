@@ -120,6 +120,7 @@ export default function Landing() {
                 <Stack direction="row" flexWrap="wrap" useFlexGap gap={1} sx={{ mt: 0.5 }}>
                   <Button component="a" href="#bai-luyen" variant="contained" disableElevation endIcon={<ArrowForwardRounded />}
                     sx={{ ...button, px: 2.25 }}>Chọn bài luyện</Button>
+                  <Button component={Link} to="/placement-test" variant="contained" sx={{ ...button, px: 2 }}>Kiểm tra đầu vào</Button>
                   {!profile && <Button component={Link} to="/register" variant="outlined" sx={{ ...button, px: 2 }}>Tạo tài khoản</Button>}
                 </Stack>
               </Stack>
