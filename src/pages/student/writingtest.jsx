@@ -262,14 +262,36 @@ export function WritingResultPage() {
             </Typography>
           </Paper>
           {result && <Stack spacing={1.25}>
+            {result.priorities?.length > 0 && <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+              <Typography component="h2" fontWeight={800}>Ưu tiên khi viết lại</Typography>
+              <Box component="ol" sx={{ mt: 0.75, mb: 0, pl: 3, listStyleType: "decimal" }}>
+                {result.priorities.map((priority) => (
+                  <Typography key={priority} component="li" variant="body2" sx={{ mb: 0.5 }}>
+                    {priority}
+                  </Typography>
+                ))}
+              </Box>
+            </Paper>}
             {Object.entries(result.criteria).map(([key, criterion]) => (
               <Paper key={key} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
                 <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
                   <Typography component="h2" fontWeight={800}>{labels[key]}</Typography><Chip size="small" label={criterion.band.toFixed(1)} />
                 </Stack>
                 <Typography variant="body2" sx={{ mt: 0.75 }}>{criterion.feedback}</Typography>
+                {criterion.quote && <Typography component="blockquote" variant="body2" color="text.secondary" sx={{
+                  m: 0, mt: 1, pl: 1.25, borderLeft: "2px solid", borderColor: "divider", overflowWrap: "anywhere",
+                }}>
+                  {criterion.quote}
+                </Typography>}
+                {criterion.needsReview && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
+                  Cần xem lại tiêu chí này vì chưa có trích dẫn được xác thực.
+                </Typography>}
               </Paper>
             ))}
+            {result.calibrationFeedback && <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+              <Typography component="h2" fontWeight={800}>Đối chiếu với mẫu tham chiếu</Typography>
+              <Typography variant="body2" sx={{ mt: 0.75 }}>{result.calibrationFeedback}</Typography>
+            </Paper>}
             {!!result.corrections.length && <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
               <Typography component="h2" fontWeight={800}>Gợi ý sửa bài</Typography>
               {result.corrections.map((item, index) => <Box key={index} sx={{ mt: 1 }}>

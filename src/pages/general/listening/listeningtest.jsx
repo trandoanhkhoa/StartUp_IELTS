@@ -214,7 +214,7 @@ function TableSelection({ questions, getAnswer, updateAnswer, toggleFlag, setAct
 
   return (
     <Box sx={{ overflowX: "auto" }}>
-      <Box component="table" aria-label="Bảng chọn đáp án" sx={{ width: "100%" }}>
+      <Box component="table" aria-label="Bảng chọn đáp án" sx={{ width: "100%", fontSize: "0.9em", lineHeight: 1.35, overflowWrap: "anywhere" }}>
         <Box component="thead" sx={{ bgcolor: ui.primaryLight, color: ui.primaryDark }}>
           <tr>
             <th scope="col">Câu hỏi</th>
@@ -929,13 +929,15 @@ function ListeningTest({ part, questionSets, fullTest }) {
             const tableQuestions = set.questionType === "TABLE_SELECTION"
               ? set.questions.filter((question) => question.options.length > 0)
               : [];
+            const splitTable = hasReference && tableQuestions.length > 0;
+            const splitColumns = bankOptions.length > 0 || splitTable;
             const rowQuestions = set.questions.filter((question) =>
               !set.inlineQuestions.includes(question) && !tableQuestions.includes(question),
             );
 
             return (
-              <Surface component="section" key={set.id} hidden={fullTest && set.partIndex !== partIndex} sx={{ px: { xs: 1.25, sm: 1.75 }, py: 1 }}>
-                <Stack direction="row" justifyContent="center" alignItems="baseline" flexWrap="wrap" gap={1} sx={{ mb: 0.5 }}>
+              <Surface component="section" key={set.id} hidden={fullTest && set.partIndex !== partIndex} sx={{ px: splitTable ? { xs: 1.5, md: 3 } : { xs: 1.25, sm: 1.75 }, py: splitTable ? { xs: 1.5, md: 2.5 } : 1 }}>
+                <Stack direction="row" justifyContent="center" alignItems="baseline" flexWrap="wrap" gap={1} sx={{ mb: splitTable ? { xs: 1.25, md: 2 } : 0.5 }}>
                   <Typography component="h2" fontSize={15} fontWeight={850}>{set.title || "Câu hỏi"}</Typography>
                   <Typography variant="caption" color={ui.muted}>{set.questionType?.replaceAll("_", " ")}</Typography>
                 </Stack>
@@ -943,15 +945,15 @@ function ListeningTest({ part, questionSets, fullTest }) {
                   display: "grid",
                   gridTemplateColumns: {
                     xs: "minmax(0, 1fr)",
-                    md: bankOptions.length ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
+                    md: splitTable ? "minmax(0, 1.1fr) minmax(0, 0.9fr)" : splitColumns ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
                   },
-                  gap: bankOptions.length ? 1.5 : 0,
-                  alignItems: "start",
+                  gap: splitTable ? { xs: 1.5, md: 3 } : splitColumns ? 1.5 : 0,
+                  alignItems: splitTable ? { xs: "start", md: "center" } : "start",
                 }}>
                   <Box sx={{ minWidth: 0 }}>
 
                     {hasReference && (
-                      <Box sx={{ minWidth: 0, mb: 1, overflowX: "auto" }}>
+                      <Box sx={{ minWidth: 0, mb: splitTable && !rowQuestions.length ? 0 : 1, overflowX: "auto" }}>
                         <ListeningContent html={set.description} />
                         <ListeningContent
                           html={set.content}
@@ -1008,15 +1010,6 @@ function ListeningTest({ part, questionSets, fullTest }) {
                       </Box>
                     )}
 
-                    {!!tableQuestions.length && (
-                      <TableSelection
-                        questions={tableQuestions}
-                        getAnswer={getAnswer}
-                        updateAnswer={updateAnswer}
-                        toggleFlag={toggleFlag}
-                        setActiveQuestion={setActiveQuestion}
-                      />
-                    )}
                     {!!rowQuestions.length && (
                       <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0 }}>
                         {rowQuestions.map((question) => {
@@ -1168,6 +1161,15 @@ function ListeningTest({ part, questionSets, fullTest }) {
                       </Box>
                     )}
                   </Box>
+                  {!!tableQuestions.length && (
+                    <TableSelection
+                      questions={tableQuestions}
+                      getAnswer={getAnswer}
+                      updateAnswer={updateAnswer}
+                      toggleFlag={toggleFlag}
+                      setActiveQuestion={setActiveQuestion}
+                    />
+                  )}
                   {!!bankOptions.length && (
                     <Box
                       component="aside"

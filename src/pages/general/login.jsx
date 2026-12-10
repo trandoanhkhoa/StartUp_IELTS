@@ -1,4 +1,4 @@
-import { MascotLoading } from "@/components/Mascot.jsx";
+import { Mascot, MascotLoading } from "@/components/Mascot.jsx";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/api/AuthContext.jsx";
@@ -25,7 +25,6 @@ import EmailRoundedIcon from "@mui/icons-material/EmailRounded";
 import LockRoundedIcon from "@mui/icons-material/LockRounded";
 import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
 import VisibilityOffRoundedIcon from "@mui/icons-material/VisibilityOffRounded";
-import EditNoteRoundedIcon from "@mui/icons-material/EditNoteRounded";
 
 function FadeIn({ children }) {
   return (
@@ -174,28 +173,16 @@ export default function LoginPage() {
                 }}
               />
 
-              <Stack spacing={2} sx={{ position: "relative" }}>
+              <Stack spacing={2} sx={{ position: "relative", height: "100%" }}>
                 <Stack direction="row" spacing={1.2} alignItems="center">
-                  <Box
-                    sx={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 3,
-                      bgcolor: "rgba(14,165,233,0.12)",
-                      border: "1px solid rgba(14,165,233,0.20)",
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    <EditNoteRoundedIcon sx={{ color: "primary.main" }} />
-                  </Box>
+                  <Box component="img" src="/pen-ielts/app-icon.png" alt="" width={44} height={44} sx={{ borderRadius: 2 }} />
 
                   <Box>
                     <Typography fontWeight={900} fontSize={16} lineHeight={1.2}>
-                      IELTS Grader
+                      PEN IELTS
                     </Typography>
                     <Typography fontSize={13} color="text.secondary">
-                      Writing Task 1 · Task 2
+                      Nền tảng luyện thi IELTS
                     </Typography>
                   </Box>
                 </Stack>
@@ -204,28 +191,18 @@ export default function LoginPage() {
                   fontWeight={950}
                   sx={{ fontSize: 32, letterSpacing: -0.6 }}
                 >
-                  Đăng nhập để chấm bài IELTS Writing
+                  Luyện IELTS theo mục tiêu của bạn
                 </Typography>
 
                 <Typography
                   color="text.secondary"
                   sx={{ fontSize: 14, maxWidth: 420 }}
                 >
-                  Giao diện sạch sẽ như Notion, trải nghiệm mượt như Linear,
-                  feedback rõ ràng như Grammarly.
+                  Luyện Listening, Reading và Writing theo từng dạng bài. Làm đề đầy đủ hoặc luyện nghe chép chính tả.
                 </Typography>
 
-                <Stack direction="row" spacing={1}>
-                  <ChipBand label="Band 7.0+" type="good" />
-                  <ChipBand label="Band 5.5" type="mid" />
-                  <ChipBand label="Band 4.0" type="low" />
-                </Stack>
-
-                <Box sx={{ pt: 2 }}>
-                  <Typography fontSize={12} color="text.secondary">
-                    Tip: Dùng <b>monospace editor</b> để kiểm soát cấu trúc câu
-                    dễ hơn.
-                  </Typography>
+                <Box sx={{ flex: 1, display: "grid", placeItems: "center", py: 2 }}>
+                  <Mascot width={220} sx={{ maxWidth: "75%" }} />
                 </Box>
               </Stack>
             </Paper>
@@ -253,7 +230,7 @@ export default function LoginPage() {
                   Đăng nhập
                 </Typography>
                 <Typography fontSize={13} color="text.secondary">
-                  Nhập thông tin để tiếp tục
+                  Sử dụng tài khoản PEN IELTS để tiếp tục.
                 </Typography>
               </Box>
 
@@ -423,32 +400,6 @@ export default function LoginPage() {
           </Paper>
         </Stack>
       </FadeIn>
-    </Box>
-  );
-}
-
-function ChipBand({ label, type }) {
-  let sx = {};
-  if (type === "good")
-    sx = { bgcolor: "rgba(16,185,129,0.12)", color: "#047857" };
-  if (type === "mid")
-    sx = { bgcolor: "rgba(245,158,11,0.14)", color: "#92400E" };
-  if (type === "low")
-    sx = { bgcolor: "rgba(244,63,94,0.12)", color: "#9F1239" };
-
-  return (
-    <Box
-      sx={{
-        px: 1.3,
-        py: 0.6,
-        borderRadius: 999,
-        fontSize: 12,
-        fontWeight: 900,
-        border: "1px solid rgba(15,23,42,0.08)",
-        ...sx,
-      }}
-    >
-      {label}
     </Box>
   );
 }
