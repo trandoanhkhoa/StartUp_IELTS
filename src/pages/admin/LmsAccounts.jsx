@@ -2,7 +2,8 @@ import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  MenuItem, Stack, TextField, Typography,
+  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  TextField, Typography,
 } from "@mui/material";
 import { useAuth } from "@/api/AuthContext.jsx";
 import { adminLmsApi } from "@/api/adminLmsApi.js";
@@ -54,24 +55,54 @@ function AccountList({ role }) {
       </Stack>
       <AdminLoadState result={result} message="Không tải được danh sách tài khoản." />
       {!result.loading && !result.error && !visible.length && <Typography>Không có tài khoản phù hợp.</Typography>}
-      <Stack spacing={1.25}>
-        {visible.map((item) => (
-          <Card key={item.id} variant="outlined" sx={{ borderRadius: 3 }}>
-            <CardContent>
-              <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
-                <Box sx={{ overflowWrap: "anywhere" }}>
-                  <Typography fontWeight={800}>{item.name || item.email}</Typography>
-                  <Typography variant="body2" color="text.secondary">{item.email}</Typography>
-                </Box>
-                <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
-                  <AccountStatus active={item.active} />
-                  <Button component={Link} to={`${teacher ? "/admin-detailteacher" : "/admin-detailstudent"}?id=${item.id}`}>Hồ sơ</Button>
+      {teacher ? (
+        <Stack spacing={1.25}>
+          {visible.map((item) => (
+            <Card key={item.id} variant="outlined" sx={{ borderRadius: 3 }}>
+              <CardContent>
+                <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
+                  <Box sx={{ overflowWrap: "anywhere" }}>
+                    <Typography fontWeight={800}>{item.name || item.email}</Typography>
+                    <Typography variant="body2" color="text.secondary">{item.email}</Typography>
+                  </Box>
+                  <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
+                    <AccountStatus active={item.active} />
+                    <Button component={Link} to={`/admin-detailteacher?id=${item.id}`}>Hồ sơ</Button>
+                  </Stack>
                 </Stack>
-              </Stack>
-            </CardContent>
-          </Card>
-        ))}
-      </Stack>
+              </CardContent>
+            </Card>
+          ))}
+        </Stack>
+      ) : visible.length > 0 && (
+        <TableContainer component={Paper} variant="outlined" aria-label="Danh sách học sinh" tabIndex={0}>
+          <Table size="small" aria-label="Danh sách học sinh" sx={{ minWidth: 560 }}>
+            <TableHead sx={{ bgcolor: "action.hover" }}>
+              <TableRow sx={{ "& th": { fontWeight: 800 } }}>
+                <TableCell>Họ tên</TableCell>
+                <TableCell>Email</TableCell>
+                <TableCell>Trạng thái</TableCell>
+                <TableCell align="right">Thao tác</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {visible.map((item) => (
+                <TableRow key={item.id} hover>
+                  <TableCell component="th" scope="row" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
+                    {item.name || item.email}
+                  </TableCell>
+                  <TableCell sx={{ overflowWrap: "anywhere" }}>{item.email}</TableCell>
+                  <TableCell><AccountStatus active={item.active} /></TableCell>
+                  <TableCell align="right">
+                    <Button component={Link} size="small" to={`/admin-detailstudent?id=${item.id}`}
+                      aria-label={`Hồ sơ ${item.name || item.email}`} sx={{ whiteSpace: "nowrap" }}>Hồ sơ</Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
       {creating && <TeacherForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); result.reload(); }} />}
     </AdminPage>
   );
