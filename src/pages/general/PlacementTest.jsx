@@ -3,23 +3,10 @@ import { Alert, Box, Button, Chip, Container, FormControlLabel, LinearProgress, 
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import ScheduleOutlined from "@mui/icons-material/ScheduleOutlined";
 import { Link } from "react-router-dom";
+import { createSections, scorePlacement, writingCriteria, writingTasks } from "./placementContent";
 
-const sections = [
-  {
-    title: "Ngữ pháp & Từ vựng",
-    questions: [
-      ["My sister ___ English every evening.", ["study", "studies", "studying", "is study"], 1],
-      ["We have lived here ___ 2021.", ["during", "for", "since", "until"], 2],
-      ["If the bus is late, we ___ a taxi.", ["will take", "took", "would have taken", "had taken"], 0],
-      ["The report ___ by the research team last week.", ["has written", "wrote", "is writing", "was written"], 3],
-      ["Although the solution is costly, it may be more ___ in the long run.", ["benefit", "beneficial", "benefited", "beneficially"], 1],
-      ["The results should be interpreted with caution. In this sentence, caution means ___.", ["enthusiasm", "speed", "care", "certainty"], 2],
-      ["The survey, ___ findings were published in June, included 600 participants.", ["whose", "which", "who", "whom"], 0],
-      ["Had the researchers collected more data, they ___ a stronger conclusion.", ["draw", "will draw", "would have drawn", "have drawn"], 2],
-    ],
-  },
-  {
-    title: "Đọc hiểu",
+const sections = createSections({
+    title: "Bicycle sharing in Alderford",
     passage: [
       "When the town of Alderford introduced a bicycle-sharing scheme, planners expected commuters to be its main users. The first six months told a different story. Most journeys took place at weekends, and stations near the river were busier than those near the railway station. Interviews suggested that many residents saw the bicycles as a way to explore the town, while commuters worried that they might not find a bicycle when they needed one.",
       "In response, the town began moving bicycles to transport hubs before the morning rush. It also added a feature showing how many bicycles were available at each station. Weekday journeys rose in the following months. However, the changes took effect just as the weather improved and a new cycle lane opened. The researchers therefore warned against attributing the increase to any single change.",
@@ -33,20 +20,19 @@ const sections = [
       ["Which information was missing from the trip totals?", ["The number of stations", "How riders would have travelled otherwise", "The time of each rush hour", "The location of the new cycle lane"], 1],
       ["What is the main purpose of the final paragraph?", ["To announce that the scheme will expand", "To explain how the bicycles are maintained", "To show why the council needs more information", "To compare the cost of two transport systems"], 2],
     ],
-  },
-  { title: "Viết" },
-];
-
-const writingPrompt = "Some people believe public transport should be free for everyone. Others think passengers should pay for the service. Discuss both views and give your own opinion.";
-const duration = 30 * 60;
-const scoreSection = (questions, answers) => questions.filter((question) => answers[question[0]] === question[2]).length;
+});
+const duration = 70 * 60;
+const questionCount = sections.flatMap(({ groups = [] }) => groups.flatMap(({ questions }) => questions)).length;
+const wordCount = (value = "") => value.trim().split(/\s+/).filter(Boolean).length;
 const clockLabel = (seconds) => [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
 
 export default function PlacementTest() {
   const [name, setName] = useState("");
   const [step, setStep] = useState(-1);
   const [answers, setAnswers] = useState({});
-  const [essay, setEssay] = useState("");
+  const [essays, setEssays] = useState({});
+  const [unavailableAudio, setUnavailableAudio] = useState([]);
+
   const [deadline, setDeadline] = useState(0);
   const [remaining, setRemaining] = useState(duration);
   const [review, setReview] = useState(false);
@@ -62,18 +48,23 @@ export default function PlacementTest() {
     return () => window.clearInterval(timer);
   }, [active, deadline]);
 
-  const grammar = scoreSection(sections[0].questions, answers);
-  const reading = scoreSection(sections[1].questions, answers);
-  const total = grammar + reading;
-  const suggestion = total >= 12 ? "Luyện đề IELTS" : total >= 8 ? "IELTS Cơ bản" : "Tiếng Anh nền tảng";
-  const words = essay.trim().split(/\s+/).filter(Boolean).length;
+  const { scores, suggestion } = scorePlacement(sections, answers, unavailableAudio);
+  const total = scores.reduce((sum, score) => sum + (score.available ? score.correct : 0), 0);
+  const scoredQuestions = scores.reduce((sum, score) => sum + (score.available ? score.total : 0), 0);
   const section = sections[step];
+
+  function navigate(nextStep) {
+    setReview(false);
+    setStep(nextStep);
+    window.scrollTo(0, 0);
+  }
 
   function start(event) {
     event.preventDefault();
     if (!name.trim()) return;
     setAnswers({});
-    setEssay("");
+    setEssays({});
+    setUnavailableAudio([]);
     setReview(false);
     setRemaining(duration);
     setDeadline(Date.now() + duration * 1000);
@@ -84,14 +75,18 @@ export default function PlacementTest() {
     const report = [
       "PHIẾU KIỂM TRA ĐẦU VÀO IELTS",
       "Học sinh: " + name.trim(),
-      "Ngữ pháp & Từ vựng: " + grammar + "/8",
-      "Đọc hiểu: " + reading + "/6",
-      "Lộ trình tham khảo: " + suggestion,
-      "Giáo viên nhận xét phần Viết và kiểm tra Nghe, Nói trước khi xếp lớp.",
-      "",
-      "Đề viết: " + writingPrompt,
-      "Bài viết (" + words + " từ):",
-      essay.trim() || "(Bỏ trống)",
+      ...scores.map(({ title, correct, total, available }) => title + " — " + (available ? correct + "/" + total : "Cần kiểm tra lại âm thanh")),
+      "Lộ trình tham khảo — " + suggestion,
+      "Giáo viên nhận xét phần Viết theo các tiêu chí dưới đây trước khi xếp lớp.",
+      ...writingCriteria,
+      ...writingTasks.flatMap(({ id, title, prompt, data, minimum }) => [
+        "",
+        title,
+        prompt,
+        ...(data ? ["Mode | 2015 | 2025", ...data.map(([mode, before, after]) => `${mode} | ${before}% | ${after}%`)] : []),
+        `Bài viết (${wordCount(essays[id])}/${minimum} từ)`,
+        essays[id]?.trim() || "(Bỏ trống)",
+      ]),
     ].join("\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", report], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
@@ -121,7 +116,7 @@ export default function PlacementTest() {
               <Typography component="h1" sx={{ fontSize: { xs: "2.6rem", md: "4.4rem" }, lineHeight: 1.04, letterSpacing: "-0.045em", fontWeight: 850, my: 2.5 }}>Kiểm tra đầu vào IELTS</Typography>
               <Typography sx={{ color: "#dcebe5", maxWidth: 440 }}>Đánh giá nền tảng tiếng Anh và tìm lộ trình học phù hợp với bạn.</Typography>
               <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mt: 4 }}>
-                {["30 phút", "14 câu trắc nghiệm", "1 bài viết"].map((label) => <Chip key={label} label={label} sx={{ bgcolor: "#285448", color: "#fff" }} />)}
+                {[duration / 60 + " phút", questionCount + " câu trắc nghiệm", writingTasks.length + " bài viết"].map((label) => <Chip key={label} label={label} sx={{ bgcolor: "#285448", color: "#fff" }} />)}
               </Stack>
             </Paper>
             <Paper component="form" onSubmit={start} elevation={0} sx={{ p: { xs: 3, md: 4 }, borderRadius: 4 }}>
@@ -129,7 +124,7 @@ export default function PlacementTest() {
               <Stack component="ol" gap={1} sx={{ pl: 2.5, my: 2 }}>
                 {sections.map(({ title }) => <Typography component="li" key={title}>{title}</Typography>)}
               </Stack>
-              <Typography color="text.secondary" sx={{ mb: 2.5 }}>Đồng hồ bắt đầu khi bạn vào bài. Khi hết giờ, hệ thống chấm các câu đã trả lời.</Typography>
+              <Typography color="text.secondary" sx={{ mb: 2.5 }}>Chuẩn bị tai nghe và bật âm thanh. Đồng hồ bắt đầu khi bạn vào bài. Khi hết giờ, hệ thống tự nộp bài.</Typography>
               <TextField fullWidth required label="Họ và tên" value={name} onChange={(event) => setName(event.target.value)} slotProps={{ htmlInput: { maxLength: 120, autoComplete: "name" } }} />
               <Button fullWidth type="submit" variant="contained" size="large" disabled={!name.trim()} sx={{ mt: 2 }}>Bắt đầu làm bài</Button>
             </Paper>
@@ -140,39 +135,80 @@ export default function PlacementTest() {
             <Typography component="h1" variant="h4" fontWeight={800}>{section.title}</Typography>
             <LinearProgress variant="determinate" value={((step + 1) / sections.length) * 100} aria-label="Tiến độ theo phần" />
             <Stack direction="row" flexWrap="wrap" gap={1}>
-              {sections.map(({ title }, index) => <Button key={title} variant={step === index ? "contained" : "outlined"} aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)}>{title}</Button>)}
+              {sections.map(({ title }, index) => <Button key={title} variant={step === index ? "contained" : "outlined"} aria-current={step === index ? "step" : undefined} onClick={() => { if (step !== index) navigate(index); }}>{title}</Button>)}
             </Stack>
-            <Box sx={{ display: "grid", alignItems: "start", gap: 2.5, gridTemplateColumns: section.passage ? { xs: "1fr", md: "1fr 1fr" } : "1fr" }}>
-              {section.passage && <Paper lang="en" elevation={0} sx={{ p: 3, borderRadius: 3, position: { md: "sticky" }, top: 20 }}>
-                <Typography component="h2" variant="h6" fontWeight={800}>Bicycle sharing in Alderford</Typography>
-                {section.passage.map((paragraph) => <Typography key={paragraph} sx={{ mt: 2, lineHeight: 1.75 }}>{paragraph}</Typography>)}
-              </Paper>}
-              <Paper elevation={0} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3 }}>
-                {section.questions ? section.questions.map(([prompt, options], index) => (
-                  <Box component="fieldset" key={prompt} lang="en" sx={{ border: 0, m: 0, p: 0, mb: 3, minWidth: 0 }}>
-                    <Typography component="legend" fontWeight={750}>{index + 1}. {prompt}</Typography>
-                    <RadioGroup name={"option-" + step + "-" + index} value={answers[prompt] ?? ""} onChange={(event) => setAnswers({ ...answers, [prompt]: Number(event.target.value) })}>
-                      {options.map((option, optionIndex) => <FormControlLabel key={option} value={optionIndex} control={<Radio />} label={option} />)}
-                    </RadioGroup>
+            {section.groups?.map((group, groupIndex) => {
+              const offset = section.groups.slice(0, groupIndex).reduce((sum, previous) => sum + previous.questions.length, 0);
+
+              return (
+                <Paper component="section" key={group.title} elevation={0} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3 }}>
+                  <Typography component="h2" variant="h6" fontWeight={800} lang="en">{group.title}</Typography>
+                  {group.audio && (
+                    <Stack gap={1} alignItems="flex-start" sx={{ my: 2 }}>
+                      <Box
+                        component="audio"
+                        aria-label={group.title}
+                        controls
+                        preload="none"
+                        src={import.meta.env.BASE_URL + "placement/" + group.audio}
+                        onError={() => setUnavailableAudio((current) => current.includes(group.title) ? current : [...current, group.title])}
+                        onEnded={() => setUnavailableAudio((current) => current.filter((title) => title !== group.title))}
+                        sx={{ width: "100%", maxWidth: 400 }}
+                      />
+                      {unavailableAudio.includes(group.title) && <Alert severity="warning">Hãy thử phát lại đoạn nghe. Nếu vẫn gặp lỗi, kết quả sẽ ghi nhận cần kiểm tra lại phần Nghe.</Alert>}
+                      <Button size="small" disabled={unavailableAudio.includes(group.title)} onClick={() => {
+                        setUnavailableAudio((current) => [...current, group.title]);
+                      }}>{unavailableAudio.includes(group.title) ? "Đã báo lỗi âm thanh" : "Tôi không nghe được âm thanh"}</Button>
+                    </Stack>
+                  )}
+                  <Box sx={{ display: "grid", alignItems: "start", gap: 3, mt: 2, gridTemplateColumns: group.passage ? { xs: "1fr", md: "1fr 1fr" } : "1fr" }}>
+                    {group.passage && <Box lang="en" sx={{ position: { md: "sticky" }, top: 20 }}>
+                      {group.passage.map((paragraph) => <Typography key={paragraph} sx={{ mb: 2, lineHeight: 1.75 }}>{paragraph}</Typography>)}
+                    </Box>}
+                    <Box>
+                      {group.questions.map(([prompt, options], index) => (
+                        <Box component="fieldset" key={prompt} lang="en" sx={{ border: 0, m: 0, p: 0, mb: 2, minWidth: 0 }}>
+                          <Typography component="legend" fontWeight={750}>{offset + index + 1}. {prompt}</Typography>
+                          <RadioGroup name={`option-${step}-${offset + index}`} value={answers[prompt] ?? ""} onChange={(event) => {
+                            const value = Number(event.target.value);
+                            setAnswers((current) => ({ ...current, [prompt]: value }));
+                          }}>
+                            {options.map((option, optionIndex) => <FormControlLabel key={option} value={optionIndex} control={<Radio />} label={option} />)}
+                          </RadioGroup>
+                        </Box>
+                      ))}
+                    </Box>
                   </Box>
-                )) : (
-                  <Stack gap={2}>
-                    <Typography lang="en" fontWeight={650}>{writingPrompt}</Typography>
-                    <Typography color="text.secondary">Viết bằng tiếng Anh. Mục tiêu khoảng 180–250 từ.</Typography>
-                    <TextField multiline minRows={9} label="Bài viết của bạn" value={essay} onChange={(event) => setEssay(event.target.value)} helperText={words + " từ"} />
-                  </Stack>
-                )}
+                </Paper>
+              );
+            })}
+            {!section.groups && writingTasks.map(({ id, title, prompt, minimum, data }) => (
+              <Paper component="section" key={id} elevation={0} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3 }}>
+                <Stack gap={2}>
+                  <Typography component="h2" variant="h6" fontWeight={800}>{title}</Typography>
+                  <Typography lang="en">{prompt}</Typography>
+                  {data && (
+                    <Box component="table" lang="en" sx={{ textAlign: "left", "& td, & th": { py: 0.5, pr: 1 } }}>
+                      <thead><tr><th scope="col">Mode</th><th scope="col">2015</th><th scope="col">2025</th></tr></thead>
+                      <tbody>{data.map(([mode, before, after]) => <tr key={mode}><th scope="row">{mode}</th><td>{before}%</td><td>{after}%</td></tr>)}</tbody>
+                    </Box>
+                  )}
+                  <TextField multiline minRows={7} label={`Bài viết ${title}`} value={essays[id] ?? ""} onChange={(event) => {
+                    const value = event.target.value;
+                    setEssays((current) => ({ ...current, [id]: value }));
+                  }} helperText={`${wordCount(essays[id])} từ · Mục tiêu tối thiểu ${minimum} từ tiếng Anh`} />
+                </Stack>
               </Paper>
-            </Box>
+            ))}
             <Stack direction="row" justifyContent="space-between" gap={1}>
-              <Button disabled={step === 0} onClick={() => { setStep(step - 1); window.scrollTo(0, 0); }}>Phần trước</Button>
+              <Button disabled={step === 0} onClick={() => navigate(step - 1)}>Phần trước</Button>
               <Button variant="contained" onClick={() => {
                 if (step === sections.length - 1) setReview(true);
-                else { setStep(step + 1); window.scrollTo(0, 0); }
+                else navigate(step + 1);
               }}>{step === sections.length - 1 ? "Kiểm tra trước khi nộp" : "Phần tiếp theo"}</Button>
             </Stack>
-            {review && <Alert severity="info" action={<Button color="inherit" onClick={() => { setStep(sections.length); window.scrollTo(0, 0); }}>Nộp bài</Button>}>
-              Đã trả lời {Object.keys(answers).length}/14 câu trắc nghiệm. Bài viết có {words} từ.
+            {review && <Alert severity="info" action={<Button color="inherit" onClick={() => navigate(sections.length)}>Nộp bài</Button>}>
+              Đã trả lời {Object.keys(answers).length}/{questionCount} câu trắc nghiệm. {writingTasks.map(({ id }, index) => `Task ${index + 1} có ${wordCount(essays[id])} từ.`).join(" ")}
             </Alert>}
           </Stack>
         )}
@@ -181,11 +217,21 @@ export default function PlacementTest() {
             <Stack gap={2}>
               <Typography component="h1" variant="h4" fontWeight={800}>Kết quả kiểm tra đầu vào</Typography>
               <Typography color="text.secondary">{name.trim()}{remaining === 0 && " · Đã hết giờ"}</Typography>
-              <Typography variant="h3" fontWeight={850}>{total}/14</Typography>
-              <Typography>Ngữ pháp & Từ vựng {grammar}/8 · Đọc hiểu {reading}/6</Typography>
-              <Typography component="h2" variant="h6" fontWeight={800}>Lộ trình tham khảo: {suggestion}</Typography>
-              <Alert severity="info">Điểm trên dành cho bài xếp lớp nội bộ. Hãy gửi phiếu cho giáo viên để nhận xét bài viết và kiểm tra thêm Nghe, Nói trước khi xếp lớp.</Alert>
-              <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{essay.trim() || "Bài viết bỏ trống."}</Typography>
+              <Typography variant="h3" fontWeight={850}>{total}/{scoredQuestions}</Typography>
+              <Stack component="ul" gap={0.5} sx={{ m: 0, pl: 2.5 }}>
+                {scores.map(({ title, correct, total, available }) => (
+                  <Typography component="li" key={title}>{title} · {available ? `${correct}/${total}` : "Cần kiểm tra lại âm thanh"}</Typography>
+                ))}
+              </Stack>
+              <Typography component="h2" variant="h6" fontWeight={800}>Lộ trình tham khảo · {suggestion}</Typography>
+              <Alert severity="info">Kết quả phục vụ xếp lớp nội bộ. Giáo viên xem hai bài viết theo các tiêu chí bên dưới trước khi xếp lớp.</Alert>
+              <Typography>{writingCriteria.join(" · ")}</Typography>
+              {writingTasks.map(({ id, title }) => (
+                <Box key={id}>
+                  <Typography component="h3" fontWeight={750}>{title} · {wordCount(essays[id])} từ</Typography>
+                  <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{essays[id]?.trim() || "Bài viết bỏ trống."}</Typography>
+                </Box>
+              ))}
               <Stack direction="row" flexWrap="wrap" gap={1}>
                 <Button variant="contained" onClick={download}>Tải phiếu kết quả</Button>
                 <Button onClick={() => setStep(-1)}>Làm bài mới</Button>
