@@ -26,7 +26,7 @@ import History from "@/pages/student/history.jsx";
 import Vocabulary from "@/pages/student/vocabulary.jsx";
 
 import TeacherDashBoard from "@/pages/teacher/dashboard.jsx";
-import Courses from "@/pages/teacher/course.jsx";
+import Courses, { AdminCourseDesigner } from "@/pages/teacher/course.jsx";
 import Classes from "@/pages/teacher/class.jsx";
 import Students from "@/pages/teacher/student.jsx";
 
@@ -124,6 +124,7 @@ export const privateRoutes = [
   },
   { path: "/admin-class/:classId/work", component: AdminClassWork, layout: AdminLayout, roles: ["admin"] },
   { path: "/admin-course", component: AdminCourses, layout: AdminLayout, roles: ["admin"] },
+  { path: "/admin-course/design", component: AdminCourseDesigner, layout: AdminLayout, roles: ["admin"] },
   { path: "/admin-detailstudent", component: AdminStudentDetail, layout: AdminLayout, roles: ["admin"] },
   {
     path: "/admin-detailclass",

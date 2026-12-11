@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Autocomplete, Box, Button,
   Avatar, Card, CardContent, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -121,7 +122,15 @@ function LessonEditor({ lesson, index, count, disabled, canUpload, onChange, onM
   );
 }
 
+export function AdminCourseDesigner() {
+  return <CourseDesigner admin />;
+}
+
 export default function TeacherCourses() {
+  return <CourseDesigner />;
+}
+
+function CourseDesigner({ admin = false }) {
   const { profile } = useAuth();
   const courses = useClassroomData(courseApi.list, profile?.id);
   const classes = useClassroomData(classroomApi.list, profile?.id);
@@ -216,7 +225,7 @@ export default function TeacherCourses() {
                     lineHeight: 1.15,
                   }}
                 >
-                  Khóa học
+                  {admin ? "Thiết kế khóa học" : "Khóa học"}
                 </Typography>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   Quản lý khóa học và tài liệu theo buổi
@@ -224,7 +233,8 @@ export default function TeacherCourses() {
               </Box>
             </Stack>
 
-            <Stack direction="row" spacing={1.2} alignItems="center">
+            <Stack direction="row" gap={1.2} flexWrap="wrap" alignItems="center">
+              {admin && <Button component={Link} to="/admin-course" disabled={busy || dirty}>Về danh sách khóa học</Button>}
               <Button variant="outlined" startIcon={<ArchiveOutlinedIcon />}
                 onClick={() => setShowArchived(true)}>
                 Đã lưu trữ ({archivedCourses.length})

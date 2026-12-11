@@ -53,6 +53,7 @@ const navigation = [
     href: "/admin-course",
     icon: <DescriptionRoundedIcon />,
   },
+  { name: "Thiết kế khóa học", href: "/admin-course/design", icon: <EditIcon /> },
   { name: "Giáo viên", href: "/admin-teachers", icon: <GroupIcon /> },
   { name: "Học sinh", href: "/admin-students", icon: <GroupIcon /> },
   {

@@ -33,7 +33,9 @@ export default function AdminCourses() {
   }
 
   return (
-    <AdminPage title="Khóa học">
+    <AdminPage title="Khóa học" action={
+      <Button component={Link} to="/admin-course/design" variant="contained">Thiết kế khóa học</Button>
+    }>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
         <TextField fullWidth label="Tìm theo tên khóa học hoặc giáo viên" value={query} onChange={(event) => setQuery(event.target.value)} />
         <TextField select label="Trạng thái" value={status} onChange={(event) => setStatus(event.target.value)} sx={{ minWidth: 180 }}>
