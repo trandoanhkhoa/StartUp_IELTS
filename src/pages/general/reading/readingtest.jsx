@@ -151,6 +151,18 @@ function ReadingAnswer({ question, value, review, inline, onChange }) {
 
   if (review) {
     const { correct, submitted, isCorrect } = gradeReadingAnswer(question, value);
+    if (inline && !question.options.length) {
+      return (
+        <Box component="span" sx={{ borderBottom: "1px solid", borderColor: "text.secondary", px: 0.5, overflowWrap: "anywhere" }}>
+          {!isCorrect && (
+            <Box component="span" sx={{ color: "error.dark" }}>
+              {submitted.length ? <del>{submitted.join(" / ")}</del> : "Bỏ trống"} →{" "}
+            </Box>
+          )}
+          <Box component="span" sx={{ color: "success.dark", fontWeight: 700 }}>{correct.join(" / ") || "—"}</Box>
+        </Box>
+      );
+    }
     return (
       <Box component="span" sx={{ display: "inline-block", mx: inline ? 0.5 : 0, overflowWrap: "anywhere" }}>
         <Typography component="span" variant="body2" color="success.dark" fontWeight={800}>
@@ -164,8 +176,20 @@ function ReadingAnswer({ question, value, review, inline, onChange }) {
   }
 
   if (!question.options.length) {
+    if (inline) {
+      return (
+        <TextField variant="standard" value={value ?? ""} autoComplete="off"
+          onChange={(event) => onChange(event.target.value)}
+          slotProps={{ htmlInput: { "aria-label": name, spellCheck: false } }}
+          sx={{
+            width: { xs: "12ch", sm: "15ch" }, minWidth: 0,
+            "& input": { textAlign: "center", fontWeight: 600, py: 0.625 },
+            "&:focus-within": { bgcolor: "action.hover" },
+          }} />
+      );
+    }
     return <TextField size="small" value={value ?? ""} onChange={(event) => onChange(event.target.value)}
-      slotProps={{ htmlInput: { "aria-label": name } }} sx={{ width: inline ? "12ch" : 220, mx: inline ? 0.5 : 0 }} />;
+      slotProps={{ htmlInput: { "aria-label": name } }} sx={{ width: 220, maxWidth: "100%" }} />;
   }
 
   if (question.choice && !inline) {
@@ -201,8 +225,11 @@ function ReadingAnswer({ question, value, review, inline, onChange }) {
 }
 
 function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, locatedId, explanation }) {
+  const labels = set.options.map((option) => normalize(optionLabel(option)));
+  const isTrueFalse = labels.length === 3 && ["true", "false", "not given"].every((label) => labels.includes(label));
   const gapCount = set.content ? new DOMParser().parseFromString(set.content, "text/html").querySelectorAll(".gap-placeholder").length : 0;
   const renderQuestion = (question, inline = false) => {
+    const gap = inline && !question.options.length;
     const targets = review ? readingLocateTargets(question) : null;
     const canLocate = Boolean(targets && (targets.snippets.length || targets.alternatives.length));
     const hasExplanation = Boolean(review && question.explanation?.trim());
@@ -212,8 +239,17 @@ function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, l
       : canLocate ? "Định vị đáp án" : "Xem giải thích";
     return (
       <Box component={inline ? "span" : "div"} id={`reading-question-${question.id}`} key={question.id}
-        sx={inline ? { display: "inline-block", my: 0.4 } : { py: 1, borderTop: "1px solid", borderColor: "divider" }}>
-        <Typography component="span" fontWeight={800} sx={{ mr: 0.6 }}>{question.label}.</Typography>
+        sx={gap ? { display: "inline-flex", alignItems: "center", verticalAlign: "middle", gap: 0.75, mx: 0.5, my: 0.5, maxWidth: "calc(100% - 8px)" } : inline ? { display: "inline-block", my: 0.4 } : { py: 1, borderTop: "1px solid", borderColor: "divider" }}>
+        {gap ? (
+          <Box component="span" sx={{
+            display: "grid", placeItems: "center", flexShrink: 0, width: 32, height: 32,
+            borderRadius: "50%", fontSize: "0.875rem", fontWeight: 700,
+            bgcolor: "#E2F6EB", color: "#126640",
+            ".MuiBox-root:focus-within > &": { bgcolor: "primary.main", color: "primary.contrastText" },
+          }}>{question.label}</Box>
+        ) : (
+          <Typography component="span" fontWeight={800} sx={{ mr: 0.6 }}>{question.label}.</Typography>
+        )}
         {!inline && <ListeningContent html={question.text || question.title} />}
         <ReadingAnswer question={question} value={answers[question.id]} review={review} inline={inline}
           onChange={(value) => onAnswer(question.id, value)} />
@@ -237,12 +273,19 @@ function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, l
     <Paper component="section" variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2, overflowX: "auto" }}>
       <Typography component="h2" variant="subtitle1" fontWeight={850}>{set.title || "Câu hỏi"}</Typography>
       <ListeningContent html={set.description} />
-      {!!set.options.length && (
+      {!!set.options.length && !isTrueFalse && (
         <Stack component="ul" spacing={0.25} sx={{ bgcolor: "#F1F5F9", borderRadius: 1, px: 2, py: 1, listStyle: "none" }}>
           {set.options.map((option, index) => <Box component="li" key={index}>{optionLabel(option)}</Box>)}
         </Stack>
       )}
-      <ListeningContent html={set.content} renderGap={(index) => set.questions[index] && renderQuestion(set.questions[index], true)} />
+      <Box sx={gapCount ? {
+        mt: 1.5, lineHeight: 1.8,
+        "& ul, & ol": { pl: 3, my: 0.75, listStyleType: "revert" },
+        "& li": { pl: 0.5, mb: 0.5 },
+        "& p + p": { mt: 0.75 },
+      } : undefined}>
+        <ListeningContent html={set.content} renderGap={(index) => set.questions[index] && renderQuestion(set.questions[index], true)} />
+      </Box>
       {set.questions.slice(gapCount).map((question) => renderQuestion(question))}
       {review && set.explanation && <ListeningContent html={set.explanation} />}
     </Paper>
