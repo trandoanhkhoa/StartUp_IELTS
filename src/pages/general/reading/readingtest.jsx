@@ -260,20 +260,29 @@ function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, l
     const actionLabel = canLocate && hasExplanation
       ? "Định vị và xem giải thích"
       : canLocate ? "Định vị đáp án" : "Xem giải thích";
+    const numberBadge = (
+      <Box component="span" sx={{
+        display: "grid", placeItems: "center", flexShrink: 0, width: 32, height: 32,
+        borderRadius: "50%", fontSize: "0.875rem", fontWeight: 700,
+        bgcolor: "#E2F6EB", color: "#126640",
+        ".MuiBox-root:focus-within > &": { bgcolor: "primary.main", color: "primary.contrastText" },
+      }}>{question.label}</Box>
+    );
+
     return (
       <Box component={inline ? "span" : "div"} id={`reading-question-${question.id}`} key={question.id}
-        sx={gap ? { display: "inline-flex", alignItems: "center", verticalAlign: "middle", gap: 0.75, mx: 0.5, my: 0.5, maxWidth: "calc(100% - 8px)" } : inline ? { display: "inline-block", my: 0.4 } : { py: 1, borderTop: "1px solid", borderColor: "divider" }}>
-        {gap ? (
-          <Box component="span" sx={{
-            display: "grid", placeItems: "center", flexShrink: 0, width: 32, height: 32,
-            borderRadius: "50%", fontSize: "0.875rem", fontWeight: 700,
-            bgcolor: "#E2F6EB", color: "#126640",
-            ".MuiBox-root:focus-within > &": { bgcolor: "primary.main", color: "primary.contrastText" },
-          }}>{question.label}</Box>
-        ) : (
-          <Typography component="span" fontWeight={800} sx={{ mr: 0.6 }}>{question.label}.</Typography>
+        sx={inline ? {
+          display: "inline-flex", alignItems: "center", verticalAlign: "middle", gap: 0.75,
+          ...(gap ? { mx: 0.5, my: 0.5, maxWidth: "calc(100% - 8px)" } : { my: 0.4 }),
+        } : { py: 1, borderTop: "1px solid", borderColor: "divider" }}>
+        {inline ? numberBadge : (
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, mb: 0.75 }}>
+            {numberBadge}
+            <Box sx={{ minWidth: 0, pt: 0.5 }}>
+              <ListeningContent html={question.text || question.title} />
+            </Box>
+          </Box>
         )}
-        {!inline && <ListeningContent html={question.text || question.title} />}
         <ReadingAnswer question={question} value={answers[question.id]} review={review} inline={inline}
           onChange={(value) => onAnswer(question.id, value)} />
         {(canLocate || hasExplanation) && (
