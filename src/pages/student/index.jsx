@@ -1,3 +1,4 @@
+import usePracticeScores, { hasPracticeScore } from "../general/shared/usePracticeScores.js";
 import { createElement, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -269,6 +270,7 @@ function DashboardHistory({ items, writing, practice }) {
   const skill = selectedSkill ?? items[0]?.skill ?? skills[0];
   const [search, setSearch] = useState("");
   const data = skill === "Writing" ? writing : practice;
+  const scores = usePracticeScores(practice.items);
   const matches = items.filter((item) => item.skill === skill &&
     item.title?.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN")));
 
@@ -306,7 +308,7 @@ function DashboardHistory({ items, writing, practice }) {
                   <TableBody>
                     {matches.map((item) => {
                       const { retry, review } = paths(item);
-                      const result = resultLabel(item);
+                      const result = hasPracticeScore(item.kind) ? scores[item.id] ?? "Đang tính điểm…" : resultLabel(item);
                       return (
                         <TableRow hover key={item.id}>
                           <TableCell component="th" scope="row" sx={{ fontWeight: 700 }}>{item.title}</TableCell>

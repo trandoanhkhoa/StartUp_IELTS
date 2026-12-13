@@ -69,10 +69,9 @@ const bandThresholds = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 23, 27, 30, 33, 35, 37
 export function practiceScoreLabel({ correct, total }) {
   if (!total) return "Chưa có điểm";
   const count = `${correct}/${total} câu đúng`;
-  if (total !== 40) return count;
   const step = bandThresholds.findLastIndex((threshold) => correct >= threshold);
   const band = step < 0 ? 0 : 1 + step / 2;
-  return `Band ${band.toFixed(1)} · ${count}`;
+  return `${total === 40 ? "Band" : "Band quy đổi"} ${band.toFixed(1)} · ${count}`;
 }
 
 export function scoreReading(parts, answers) {
