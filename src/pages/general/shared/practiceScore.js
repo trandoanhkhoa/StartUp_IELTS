@@ -64,14 +64,8 @@ export function normalizeListeningAnswer(value) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
-const bandThresholds = [1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 23, 27, 30, 33, 35, 37, 39];
-
 export function practiceScoreLabel({ correct, total }) {
-  if (!total) return "Chưa có điểm";
-  const count = `${correct}/${total} câu đúng`;
-  const step = bandThresholds.findLastIndex((threshold) => correct >= threshold);
-  const band = step < 0 ? 0 : 1 + step / 2;
-  return `${total === 40 ? "Band" : "Band quy đổi"} ${band.toFixed(1)} · ${count}`;
+  return total ? `${correct}/${total}` : "Chưa có điểm";
 }
 
 export function scoreReading(parts, answers) {
