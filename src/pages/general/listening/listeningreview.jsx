@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import useSavedPracticeResult from "../shared/useSavedPracticeResult.js";
+import { correctAnswerLabels, listeningOptionLabel as optionLabel, normalizeListeningAnswer as normalize, practiceScoreLabel, scoreListening } from "../shared/practiceScore.js";
 import SaveReviewVocabulary from "../shared/SaveReviewVocabulary.jsx";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Alert, Box, Button, Chip, Container, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
@@ -9,34 +10,6 @@ import userApi from "@/api/user_api/userApi.jsx";
 import ListeningContent from "../shared/ListeningContent.jsx";
 import { useFullListeningTests } from "../js/listeningFullTests.js";
 import { formatTime, resolveListeningAudio } from "../js/listeningMedia.js";
-
-function optionLabel(option) {
-  return option.text && option.text !== option.option
-    ? [option.option, option.text.replace(/^\s*[A-Z]\.\s+/i, "")].filter(Boolean).join(". ")
-    : option.option || option.text;
-}
-
-function correctAnswerLabels(question) {
-  const correctOptions = question.options.filter((option) => option.isCorrect);
-  if (correctOptions.length) return correctOptions.map(optionLabel);
-
-  let alternatives;
-  try {
-    alternatives = JSON.parse(question.correctAnswers ?? "null");
-  } catch {
-    alternatives = null;
-  }
-
-  const labels = Array.isArray(alternatives)
-    ? alternatives.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim())
-    : [];
-  if (question.correctAnswer?.trim()) labels.unshift(question.correctAnswer.trim());
-  return [...new Set(labels)];
-}
-
-function normalize(value) {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
-}
 
 function transcriptWords(value) {
   return normalize(value)
@@ -145,6 +118,21 @@ function FullListeningReview({ id, state }) {
   const { tests, error, retry } = useFullListeningTests();
   const [partIndex, setPartIndex] = useState(0);
   const test = tests?.find((candidate) => String(candidate.id) === id);
+  const [fullScore, setFullScore] = useState(null);
+  const answers = state?.answers;
+
+  useEffect(() => {
+    if (!test || !answers) return;
+    const controller = new AbortController();
+    Promise.all(test.parts.map(({ id }) => userApi.getListeningReview(id, controller.signal)))
+      .then((parts) => {
+        if (!controller.signal.aborted) setFullScore(scoreListening(parts.flatMap(({ data }) => data.questionSets), answers));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFullScore({ error: true });
+      });
+    return () => controller.abort();
+  }, [test, answers]);
 
   if (!test) {
     return (
@@ -169,6 +157,7 @@ function FullListeningReview({ id, state }) {
       offset={partIndex * 10}
       numbers={state?.numbers}
       fullTest={test}
+      fullScore={fullScore}
       partNavigation={
         <Stack direction="row" spacing={0.75} sx={{ mb: 2 }} aria-label="Xem đáp án từng part">
           {test.parts.map(({ id: itemId }, index) => (
@@ -188,7 +177,7 @@ function FullListeningReview({ id, state }) {
   );
 }
 
-function ListeningReview({ id, answers, offset = 0, numbers, fullTest, partNavigation }) {
+function ListeningReview({ id, answers, offset = 0, numbers, fullTest, fullScore, partNavigation }) {
   const [review, setReview] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -290,6 +279,13 @@ function ListeningReview({ id, answers, offset = 0, numbers, fullTest, partNavig
         <Typography component="h1" variant="h4" fontWeight={800} sx={{ mb: 1 }}>
           {fullTest ? `Đáp án ${fullTest.title}` : "Đáp án bài nghe"}
         </Typography>
+        {answers && (fullTest || review) && (
+          <Alert severity={fullScore?.error ? "warning" : "success"} icon={false} sx={{ mb: 2 }}>
+            {fullTest ? (fullScore?.error ? "Không tải được điểm toàn bài."
+              : fullScore ? practiceScoreLabel(fullScore) : "Đang tính điểm toàn bài…")
+              : practiceScoreLabel(scoreListening(review.questionSets, answers))}
+          </Alert>
+        )}
         {partNavigation}
 
         {error && (

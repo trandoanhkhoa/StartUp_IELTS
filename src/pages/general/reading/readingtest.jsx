@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PracticeNotice, usePracticeAttempt } from "../shared/PracticeProgress.jsx";
 import { practiceAttemptPath } from "@/api/user_api/studentPracticeApi.js";
 import useSavedPracticeResult from "../shared/useSavedPracticeResult.js";
+import { correctValues, gradeReadingAnswer, normalizeReadingAnswer as normalize, practiceScoreLabel, prepareParts, scoreReading } from "../shared/practiceScore.js";
 import VocabularyLookup from "./VocabularyLookup.jsx";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -38,47 +39,11 @@ function lookupSelection(range, term) {
   return { term, context };
 }
 
-function prepareParts(parts) {
-  let number = 1;
-  return parts.map((part) => ({
-    ...part,
-    questionSets: part.questionSets.map((set) => ({
-      ...set,
-      questions: set.questions.map((question) => {
-        const multiple = [set.type, question.type].some((type) => type?.includes("MULTIPLE_CHOICE_MANY"));
-        const slots = multiple ? Math.max(2, set.maxSelections ?? 0) : 1;
-        const firstNumber = number;
-        const label = slots === 1 ? String(number) : `${number}–${number + slots - 1}`;
-        number += slots;
-        const options = question.options.length ? question.options : set.options;
-        return { ...question, options, slots, label, firstNumber, choice: multiple || /CHOICE/.test(`${set.type} ${question.type}`) };
-      }),
-    })),
-  }));
-}
-
 function optionLabel(option) {
   return [option.code, option.text !== option.code && option.text].filter(Boolean).join(". ");
 }
 
-function correctValues(question) {
-  const explicit = [...(question.correctAnswers ?? []), question.correctAnswer].filter((item) => String(item ?? "").trim());
-  return [...new Set(explicit.length ? explicit : question.options.filter((option) => option.correct).map((option) => option.code ?? option.text))];
-}
 
-const normalize = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
-
-function gradeReadingAnswer(question, value) {
-  const correct = correctValues(question);
-  const submitted = (Array.isArray(value) ? value : [value]).filter((item) => normalize(item));
-  const accepted = new Set(correct.map(normalize));
-  const results = submitted.map((item) => accepted.size
-    ? accepted.has(normalize(item)) ? "correct" : "incorrect"
-    : undefined);
-  const isCorrect = results.length > 0 && results.every((result) => result === "correct") &&
-    (question.slots === 1 || submitted.length === accepted.size);
-  return { correct, submitted, results, isCorrect };
-}
 
 const minReadingPane = 25;
 const maxReadingPane = 75;
@@ -536,6 +501,11 @@ function ReadingSession({ test, section, review, submitted, initialPaneWidth }) 
           )}
         </Stack>
       </AppBar>
+      {review && submitted && (
+        <Alert severity="success" icon={false} sx={{ m: 1 }}>
+          {practiceScoreLabel(scoreReading(test.parts, submitted))}
+        </Alert>
+      )}
       {test.parts.length > 1 && (
         <Stack direction="row" spacing={1} sx={{ p: 1 }}>
           {test.parts.map((item, index) => (

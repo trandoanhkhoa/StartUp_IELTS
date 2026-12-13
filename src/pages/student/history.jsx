@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Alert, Box, Button, Chip, Container, Paper, Stack, Typography } from "@mui/material";
 import { useAuth } from "@/api/AuthContext.jsx";
 import { practiceReviewPath, studentPracticeApi } from "@/api/user_api/studentPracticeApi.js";
+import { getFullListeningTests } from "../general/js/listeningFullTests.js";
+import { practiceScoreLabel, prepareParts, scoreListening, scoreReading } from "../general/shared/practiceScore.js";
 import userApi from "@/api/user_api/userApi.jsx";
 
 const skills = { reading: "Reading", listening: "Listening", "listening-full": "Listening trọn bộ", dictation: "Dictation" };
@@ -33,6 +35,7 @@ export default function SubmissionHistory() {
 function AccountHistory() {
   const [practice, setPractice] = useState(null);
   const [writing, setWriting] = useState(null);
+  const [scores, setScores] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,7 +45,56 @@ function AccountHistory() {
       if (!controller.signal.aborted) setData({ error: true });
     });
 
-    load(studentPracticeApi.history, setPractice);
+    const keys = new Map();
+    let fullListeningTests;
+    async function gradingData(item) {
+      if (item.kind === "reading") {
+        const { data } = await userApi.getReadingTest(item.exerciseId, true, controller.signal);
+        return prepareParts(data.parts).filter((part) => !item.section || part.section === item.section);
+      }
+
+      let ids = [item.exerciseId];
+      if (item.kind === "listening-full") {
+        fullListeningTests ??= getFullListeningTests(controller.signal);
+        const test = (await fullListeningTests).find(({ id }) => String(id) === String(item.exerciseId));
+        if (!test) throw new Error("Listening test not found");
+        ids = test.parts.map(({ id }) => id);
+      }
+
+      const parts = await Promise.all(ids.map((id) => userApi.getListeningReview(id, controller.signal)));
+      return parts.flatMap(({ data }) => data.questionSets);
+    }
+
+    async function loadPractice() {
+      try {
+        const { data: items } = await studentPracticeApi.history(controller.signal);
+        if (controller.signal.aborted) return;
+        setPractice({ items });
+        const exercises = items.filter(({ kind }) => kind === "reading" || kind === "listening" || kind === "listening-full");
+        for (let index = 0; index < exercises.length && !controller.signal.aborted; index += 4) {
+          const batch = exercises.slice(index, index + 4);
+          await Promise.all(batch.map(async (item) => {
+            let label;
+            try {
+              const key = JSON.stringify([item.kind, item.exerciseId, item.section]);
+              if (!keys.has(key)) keys.set(key, gradingData(item));
+              const [{ data: attempt }, questions] = await Promise.all([
+                studentPracticeApi.attempt(item.id, controller.signal), keys.get(key),
+              ]);
+              const score = item.kind === "reading" ? scoreReading : scoreListening;
+              label = attempt?.answers ? practiceScoreLabel(score(questions, attempt.answers)) : "Chưa có điểm";
+            } catch {
+              label = "Không tải được điểm";
+            }
+            if (!controller.signal.aborted) setScores((current) => ({ ...current, [item.id]: label }));
+          }));
+        }
+      } catch {
+        if (!controller.signal.aborted) setPractice({ error: true });
+      }
+    }
+
+    void loadPractice();
     load(userApi.getWritingHistory, setWriting);
     return () => controller.abort();
   }, []);
@@ -63,9 +115,14 @@ function AccountHistory() {
                       {item.kind === "dictation" && ` · ${item.result.correct}/${item.result.total} câu đúng`}
                     </Typography>
                   </Box>
-                  <Button component={Link} to={historyReviewPath(item)}>
-                    {item.kind === "dictation" ? "Làm lại" : "Xem đáp án"}
-                  </Button>
+                  <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} gap={1}>
+                    {item.kind !== "dictation" && (
+                      <Chip size="small" label={scores[item.id] ?? "Đang tính điểm…"} />
+                    )}
+                    <Button component={Link} to={historyReviewPath(item)}>
+                      {item.kind === "dictation" ? "Làm lại" : "Xem đáp án"}
+                    </Button>
+                  </Stack>
                 </Stack>
               </Paper>
             )}
