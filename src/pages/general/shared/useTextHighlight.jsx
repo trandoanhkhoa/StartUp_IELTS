@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Popper } from "@mui/material";
+import { Button, Popper, Stack } from "@mui/material";
 
-export default function useTextHighlight(name, enabled) {
+export default function useTextHighlight(name, enabled, onLookup) {
   const [highlightAction, setHighlightAction] = useState(null);
   const highlightButtonRef = useRef(null);
   const highlightRegistry = window.CSS?.highlights;
@@ -31,7 +31,7 @@ export default function useTextHighlight(name, enabled) {
   }, [highlightAction]);
 
   function showHighlightAction(event) {
-    if (!enabled || !canHighlight) return;
+    if (!enabled || (!canHighlight && !onLookup)) return;
     if (event.target.closest('input, textarea, button, [role="combobox"]')) return;
     if (event.type === "keyup" && !event.shiftKey && event.key !== "Shift") return;
 
@@ -42,6 +42,7 @@ export default function useTextHighlight(name, enabled) {
       if (region.contains(range.startContainer) && region.contains(range.endContainer)) {
         const selectedRange = range.cloneRange();
         setHighlightAction({
+          term: selection.toString().replace(/\s+/g, " ").trim(),
           range: selectedRange,
           rect: Array.from(selectedRange.getClientRects()).find((rect) => rect.width)
             ?? selectedRange.getBoundingClientRect(),
@@ -51,7 +52,7 @@ export default function useTextHighlight(name, enabled) {
       }
     }
 
-    if (event.type !== "pointerup" || event.button !== 0) return;
+    if (!canHighlight || event.type !== "pointerup" || event.button !== 0) return;
     const highlight = highlightRegistry.get(name);
     if (!highlight) return;
 
@@ -93,16 +94,25 @@ export default function useTextHighlight(name, enabled) {
       anchorEl={{ getBoundingClientRect: () => highlightAction.rect }}
       sx={{ zIndex: (theme) => theme.zIndex.tooltip }}
     >
-      <Button
-        ref={highlightButtonRef}
-        size="small"
-        variant="contained"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={applyHighlightAction}
-        sx={{ my: 0.5, textTransform: "none", whiteSpace: "nowrap" }}
-      >
-        {highlightAction.remove ? "Bỏ highlight" : "Highlight"}
-      </Button>
+      <Stack ref={highlightButtonRef} direction="row" spacing={0.5} sx={{ my: 0.5, whiteSpace: "nowrap" }}
+        onMouseDown={(event) => event.preventDefault()}>
+        {onLookup && (
+          <Button size="small" variant="contained" sx={{ textTransform: "none" }}
+            onClick={() => {
+              const { range, term } = highlightAction;
+              onLookup(range, term || range.toString().trim());
+              setHighlightAction(null);
+              window.getSelection()?.removeAllRanges();
+            }}>
+            Tra từ vựng
+          </Button>
+        )}
+        {canHighlight && (
+          <Button size="small" variant="contained" onClick={applyHighlightAction} sx={{ textTransform: "none" }}>
+            {highlightAction.remove ? "Bỏ highlight" : "Highlight"}
+          </Button>
+        )}
+      </Stack>
     </Popper>
   );
 

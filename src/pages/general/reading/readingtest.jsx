@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PracticeNotice, usePracticeAttempt } from "../shared/PracticeProgress.jsx";
 import { practiceAttemptPath } from "@/api/user_api/studentPracticeApi.js";
 import useSavedPracticeResult from "../shared/useSavedPracticeResult.js";
-import SaveReviewVocabulary from "../shared/SaveReviewVocabulary.jsx";
+import VocabularyLookup from "./VocabularyLookup.jsx";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert, AppBar, Box, Button, Checkbox, Container, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, IconButton, MenuItem, Paper, Radio, RadioGroup, Select, Stack, TextField, Tooltip, Typography,
 } from "@mui/material";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import FindInPageOutlinedIcon from "@mui/icons-material/FindInPageOutlined";
 import userApi from "@/api/user_api/userApi.jsx";
@@ -17,6 +18,25 @@ import usePracticeTimer, { isValidPracticeMinutes } from "../js/usePracticeTimer
 import { PracticeTimeDialog, PracticeTimeField } from "../shared/PracticeTimeControls.jsx";
 import { formatTime } from "../js/listeningMedia.js";
 import { findReadingRanges, readingLocationHighlight } from "../js/readingLocate.js";
+
+function lookupSelection(range, term) {
+  const node = range.startContainer;
+  const block = (node.parentElement?.closest("p,li,td,h2,h3,article") ?? node.parentElement);
+  let context = "";
+  if (block?.contains(range.endContainer) && term.length < 600) {
+    const before = range.cloneRange();
+    before.selectNodeContents(block);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    const text = block.textContent;
+    const end = start + range.toString().length;
+    const left = text.slice(0, start).split(/[.!?\n]/).pop();
+    const right = text.slice(end).match(/^[^.!?\n]*[.!?]?/)[0];
+    const sentence = (left + term + right).replace(/\s+/g, " ").trim();
+    if (sentence !== term && sentence.length <= 600) context = sentence;
+  }
+  return { term, context };
+}
 
 function prepareParts(parts) {
   let number = 1;
@@ -226,7 +246,10 @@ function ReadingAnswer({ question, value, review, inline, onChange }) {
 
 function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, locatedId, explanation }) {
   const labels = set.options.map((option) => normalize(optionLabel(option)));
-  const isTrueFalse = labels.length === 3 && ["true", "false", "not given"].every((label) => labels.includes(label));
+  const hideOptionList = labels.length === 3 && labels.includes("not given") && (
+    (labels.includes("true") && labels.includes("false")) ||
+    (labels.includes("yes") && labels.includes("no"))
+  );
   const gapCount = set.content ? new DOMParser().parseFromString(set.content, "text/html").querySelectorAll(".gap-placeholder").length : 0;
   const renderQuestion = (question, inline = false) => {
     const gap = inline && !question.options.length;
@@ -273,7 +296,7 @@ function ReadingQuestionSet({ set, answers, review, onAnswer, onInspectAnswer, l
     <Paper component="section" variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2, overflowX: "auto" }}>
       <Typography component="h2" variant="subtitle1" fontWeight={850}>{set.title || "Câu hỏi"}</Typography>
       <ListeningContent html={set.description} />
-      {!!set.options.length && !isTrueFalse && (
+      {!!set.options.length && !hideOptionList && (
         <Stack component="ul" spacing={0.25} sx={{ bgcolor: "#F1F5F9", borderRadius: 1, px: 2, py: 1, listStyle: "none" }}>
           {set.options.map((option, index) => <Box component="li" key={index}>{optionLabel(option)}</Box>)}
         </Stack>
@@ -347,8 +370,10 @@ function ReadingSession({ test, section, review, submitted, initialPaneWidth }) 
   const [durationDraft, setDurationDraft] = useState(null);
   const [timerOpen, setTimerOpen] = useState(false);
   const durationInput = durationDraft ?? String(minutes);
+  const [lookup, setLookup] = useState(null);
   const { regionHandlers, menu: highlightMenu, closeMenu: closeHighlightMenu } =
-    useTextHighlight("reading-highlight", started && !review);
+    useTextHighlight("reading-highlight", (started || review) && !lookup,
+      (range, term) => setLookup(lookupSelection(range, term)));
   const [confirm, setConfirm] = useState(false);
   const [answers, setAnswers] = useState(submitted ?? {});
   const [locatedId, setLocatedId] = useState(null);
@@ -474,12 +499,15 @@ function ReadingSession({ test, section, review, submitted, initialPaneWidth }) 
   return (
     <Box data-review-vocabulary={review ? "" : undefined} sx={{ bgcolor: "#F6F8FC", minHeight: "100dvh", height: { md: "100dvh" }, display: "flex", flexDirection: "column" }}>
       <PracticeNotice notice={practice.notice} closeNotice={practice.closeNotice} />
-      {review && <SaveReviewVocabulary kind="reading" exerciseId={test.id} section={section ?? 0} />}
+      {lookup && <VocabularyLookup query={lookup} exerciseId={test.id} section={section ?? 0} onClose={() => setLookup(null)} />}
       {highlightMenu}
       <AppBar position="static" color="inherit" elevation={0} sx={{ borderBottom: "1px solid #E2E8F0" }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ p: { xs: 1, md: 1.5 } }}>
           <Box>
-            <Button component={Link} to={cataloguePath} size="small">Reading</Button>
+            <Button component={Link} to={cataloguePath} size="small" variant="outlined"
+              startIcon={<ArrowBackRoundedIcon />} sx={{ textTransform: "none", fontWeight: 700 }}>
+              Quay lại
+            </Button>
             <Typography component="h1" fontWeight={850}>{review ? `Đáp án · ${test.title}` : test.title}</Typography>
           </Box>
           {review ? <Button component={Link} to={originalPath + search}>Làm lại</Button> : (
