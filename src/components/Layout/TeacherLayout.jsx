@@ -1,3 +1,4 @@
+import PlacementButton from "@mui/material/Button";
 import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -50,7 +51,6 @@ const navigation = [
     href: "/teacher-course",
     icon: <DescriptionRoundedIcon />,
   },
-  { name: "Kiểm tra đầu vào", href: "/teacher-placement-tests", icon: <AssignmentOutlined /> },
   { name: "Học sinh", href: "/teacher-student", icon: <HistoryRoundedIcon /> },
 ];
 
@@ -171,6 +171,23 @@ export default function AppLayout({ children }) {
       <Divider />
 
       {/* Nav */}
+      <PlacementButton
+        component={Link}
+        to="/teacher-placement-tests"
+        onClick={() => setMobileOpen(false)}
+        aria-current={location.pathname === "/teacher-placement-tests" ? "page" : undefined}
+        startIcon={<AssignmentOutlined />}
+        variant="contained"
+        disableElevation
+        sx={{
+          mx: 1.5, mt: 2, minHeight: 48, flexShrink: 0, borderRadius: 3,
+          textTransform: "none", fontWeight: 700,
+          "&[aria-current=page]": { bgcolor: "primary.dark" },
+        }}
+      >
+        Kết quả Placement Test
+      </PlacementButton>
+
       <Box sx={{ px: 1.5, py: 2, flex: 1, overflow: "auto" }}>
         <Typography
           sx={{
@@ -343,7 +360,7 @@ export default function AppLayout({ children }) {
               IELTS Writing
             </Typography>
             <Typography fontSize={14} fontWeight={900} noWrap>
-              {navigation.find((n) => n.href === location.pathname)?.name ||
+              {location.pathname === "/teacher-placement-tests" ? "Kết quả Placement Test" : navigation.find((n) => n.href === location.pathname)?.name ||
                 (location.pathname === "/admin" ? "Quản lý" : "Trang")}
             </Typography>
           </Box>
