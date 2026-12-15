@@ -78,6 +78,35 @@ export default function ClassCourses({ classId, manager, canEdit, canComplete, a
             total={exerciseTotal + assignments.length} unit="bài" />
         </Stack>
       )}
+      {!manager && !courses.loading && !courses.error && courses.data.length > 0 && (
+        <Stack spacing={1.25}>
+          <Typography component="h2" variant="h5" fontWeight={850}>Bài tập trong khóa học ({exerciseTotal})</Typography>
+          {exerciseTotal === 0 && <Typography color="text.secondary">Các buổi học chưa có bài tập.</Typography>}
+          {courses.data.map(({ id, content }, index) =>
+            content.lessons.map((lesson) => lesson.exercises.map((exercise) => {
+              const done = progressByCourse[index].done.has(exercise.id);
+              return (
+                <Stack key={id + exercise.id} direction={{ xs: "column", sm: "row" }}
+                  alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}
+                  sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, p: 2 }}>
+                  <Stack sx={{ overflowWrap: "anywhere" }}>
+                    <Typography variant="body2" color="text.secondary">{content.title} · {lesson.title}</Typography>
+                    <Typography fontWeight={700}>{exercise.title || exercise.kind}</Typography>
+                  </Stack>
+                  <Stack direction="row" alignItems="center" gap={1} sx={{ flexShrink: 0 }}>
+                    <ItemProgress done={done} pendingLabel="Chưa nộp" />
+                    {canComplete && (
+                      <Button component={Link} variant={done ? "outlined" : "contained"} to={exercisePath(exercise, id)}>
+                        {done ? "Làm lại" : "Làm bài"}
+                      </Button>
+                    )}
+                  </Stack>
+                </Stack>
+              );
+            }))
+          )}
+        </Stack>
+      )}
       <Typography component="h2" variant="h5" fontWeight={850}>Khóa học</Typography>
       {courses.loading && <Typography role="status">Đang tải khóa học…</Typography>}
       {courses.error && <Alert severity="error" action={<Button onClick={courses.reload}>Thử lại</Button>}>Không tải được khóa học.</Alert>}
@@ -160,34 +189,6 @@ export default function ClassCourses({ classId, manager, canEdit, canComplete, a
           </Accordion>
         );
       })}
-      {!manager && !courses.loading && !courses.error && exerciseTotal > 0 && (
-        <Stack spacing={1.25}>
-          <Typography component="h2" variant="h5" fontWeight={850}>Bài tập trong khóa học ({exerciseTotal})</Typography>
-          {courses.data.map(({ id, content }, index) =>
-            content.lessons.map((lesson) => lesson.exercises.map((exercise) => {
-              const done = progressByCourse[index].done.has(exercise.id);
-              return (
-                <Stack key={id + exercise.id} direction={{ xs: "column", sm: "row" }}
-                  alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}
-                  sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: 3, p: 2 }}>
-                  <Stack sx={{ overflowWrap: "anywhere" }}>
-                    <Typography variant="body2" color="text.secondary">{content.title} · {lesson.title}</Typography>
-                    <Typography fontWeight={700}>{exercise.title || exercise.kind}</Typography>
-                  </Stack>
-                  <Stack direction="row" alignItems="center" gap={1} sx={{ flexShrink: 0 }}>
-                    <ItemProgress done={done} pendingLabel="Chưa nộp" />
-                    {canComplete && (
-                      <Button component={Link} variant={done ? "outlined" : "contained"} to={exercisePath(exercise, id)}>
-                        {done ? "Làm lại" : "Làm bài"}
-                      </Button>
-                    )}
-                  </Stack>
-                </Stack>
-              );
-            }))
-          )}
-        </Stack>
-      )}
     </Stack>
   );
 }

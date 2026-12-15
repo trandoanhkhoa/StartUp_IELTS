@@ -30,28 +30,27 @@ const createLesson = () => ({
 
 function ExercisePicker({ onAdd, disabled }) {
   const [kind, setKind] = useState("reading");
-  const [exercise, setExercise] = useState(null);
   const load = useCallback((signal) => loadExercises(kind, signal), [kind]);
   const exercises = useClassroomData(load, kind);
 
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
       <TextField size="small" select label="Kỹ năng" value={kind} disabled={disabled}
-        onChange={(event) => { setKind(event.target.value); setExercise(null); }}>
+        onChange={(event) => setKind(event.target.value)}>
         {Object.entries(kinds).map(([key, title]) => <MenuItem key={key} value={key}>{title}</MenuItem>)}
       </TextField>
-      <Autocomplete size="small" sx={{ flex: 1 }} options={exercises.data} value={exercise}
+      <Autocomplete key={kind} size="small" sx={{ flex: 1 }} options={exercises.data} value={null}
         loading={exercises.loading} disabled={disabled}
-        onChange={(_, value) => setExercise(value)}
-        isOptionEqualToValue={(option, value) => option.id === value.id && option.section === value.section}
-        renderInput={(params) => <TextField {...params} label="Chọn đề có sẵn"
-          error={Boolean(exercises.error)} helperText={exercises.error && "Không tải được đề."} />} />
-      <Button disabled={disabled || !exercise} onClick={() => {
-        onAdd({
-          id: crypto.randomUUID(), kind, exerciseId: exercise.id, section: exercise.section, title: exercise.label,
-        });
-        setExercise(null);
-      }}>Thêm bài tập</Button>
+        onChange={(_, exercise) => {
+          if (!exercise || disabled) return;
+          onAdd({
+            id: crypto.randomUUID(), kind, exerciseId: exercise.id, section: exercise.section, title: exercise.label,
+          });
+        }}
+        renderInput={(params) => <TextField {...params} label="Chọn đề để thêm vào buổi học"
+          error={Boolean(exercises.error)} helperText={exercises.error ? "Không tải được đề."
+            : disabled ? "Mỗi buổi tối đa 20 bài tập."
+            : "Chọn đề để thêm ngay, sau đó nhấn Lưu khóa học."} />} />
     </Stack>
   );
 }
