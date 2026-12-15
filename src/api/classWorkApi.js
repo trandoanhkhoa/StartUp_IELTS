@@ -5,6 +5,7 @@ const scope = (classId) => `/classrooms/${classId}`;
 export const classWorkApi = {
   assignments: (classId, signal) => api.get(`${scope(classId)}/assignments`, { signal }),
   studentAssignments: (classId, signal) => api.get(`/student/classes/${classId}/assignments`, { signal }),
+  deleteAssignment: (classId, id) => api.delete(`${scope(classId)}/assignments/${id}`),
   assign: (classId, data) => api.post(`${scope(classId)}/assignments`, data),
   complete: (classId, assignmentId, recipientId) =>
     api.post(`${scope(classId)}/assignments/${assignmentId}/recipients/${recipientId}/complete`),

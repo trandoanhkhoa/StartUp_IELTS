@@ -134,7 +134,7 @@ function ClassWork({ classId, manager = false, adminView = false }) {
           {classroom?.archivedAt && <Chip label="Đã lưu trữ" sx={{ alignSelf: "flex-start" }} />}
           {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
           {classroom && profile?.id && <ClassFeedback key={profile.id} classId={classId} accountId={profile.id} manager={manager} canEdit={canEdit} />}
-          {classroom && <ClassCourses key={classId} classId={classId} manager={manager} canComplete={isStudent && !classroom.archivedAt}
+          {classroom && <ClassCourses key={classId} classId={classId} manager={manager} canEdit={canEdit} canComplete={isStudent && !classroom.archivedAt}
             assignments={!work.loading && !work.error ? assignments : null} />}
           {work.error && <Alert severity="error" action={<Button onClick={work.reload}>Thử lại</Button>}>Không tải được bài tập của lớp.</Alert>}
           {work.loading && <Typography role="status">Đang tải bài tập…</Typography>}
@@ -158,6 +158,17 @@ function ClassWork({ classId, manager = false, adminView = false }) {
                   <AccordionDetails>
                     <Stack spacing={1.5}>
                       {item.description && <Typography sx={{ whiteSpace: "pre-wrap" }}>{item.description}</Typography>}
+                      {canEdit && (
+                        <Button color="error" disabled={busy || work.loading} sx={{ alignSelf: "flex-start" }}
+                          onClick={() => {
+                            if (window.confirm(`Xóa bài tập “${item.title}” khỏi lớp này? Danh sách nộp bài sẽ bị xóa. Học sinh vẫn giữ kết quả trong lịch sử luyện tập.`)) {
+                              perform(async () => {
+                                await classWorkApi.deleteAssignment(classId, item.id);
+                                work.reload();
+                              }, "Không xóa được bài tập.");
+                            }
+                          }}>Xóa bài tập</Button>
+                      )}
                       {item.recipients.map((recipient) => (
                         <Stack key={recipient.id} direction={{ xs: "column", md: "row" }}
                           justifyContent="space-between" gap={1} sx={{ borderTop: "1px solid", borderColor: "divider", pt: 1.5 }}>

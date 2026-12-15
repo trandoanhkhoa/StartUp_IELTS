@@ -20,7 +20,7 @@ function exercisePath(exercise, courseId) {
   return path + (path.includes("?") ? "&" : "?") + new URLSearchParams({ course: courseId, courseItem: exercise.id });
 }
 
-export default function ClassCourses({ classId, manager, canComplete, assignments }) {
+export default function ClassCourses({ classId, manager, canEdit, canComplete, assignments }) {
   const load = useCallback((signal) => courseApi.classList(classId, signal), [classId]);
   const courses = useClassroomData(load, classId);
   const [busy, setBusy] = useState(false);
@@ -83,7 +83,7 @@ export default function ClassCourses({ classId, manager, canComplete, assignment
       {courses.error && <Alert severity="error" action={<Button onClick={courses.reload}>Thử lại</Button>}>Không tải được khóa học.</Alert>}
       {error && <Alert severity="error">{error}</Alert>}
       {!courses.loading && !courses.error && !courses.data.length && <Typography color="text.secondary">Chưa có khóa học.</Typography>}
-      {courses.data.map(({ id, content, progress, students }) => {
+      {courses.data.map(({ id, content, progress, students, editableTemplate }) => {
         const completed = new Map(students.map((student) => [student.id, new Set()]));
         progress.forEach((item) => completed.get(item.studentId)?.add(item.itemId));
         const own = completed.get(students[0]?.id);
@@ -118,6 +118,19 @@ export default function ClassCourses({ classId, manager, canComplete, assignment
                           <Button component={Link} to={exercisePath(exercise, id)}>{exercise.title}</Button>
                         ) : <Typography>{exercise.title}</Typography>}
                         {itemProgress(exercise, true)}
+                        {manager && canEdit && editableTemplate && (
+                          <Button color="error" size="small" disabled={busy || courses.loading}
+                            onClick={() => {
+                              if (!window.confirm(`Xóa bài tập “${exercise.title}” khỏi khóa học “${content.title}” và tất cả lớp dùng khóa học này? Kết quả luyện tập vẫn được giữ.`)) return;
+                              perform(async () => {
+                                const lessons = content.lessons.map((entry) => entry.id === lesson.id
+                                  ? { ...entry, exercises: entry.exercises.filter((item) => item.id !== exercise.id) }
+                                  : entry);
+                                await courseApi.update(editableTemplate.id, editableTemplate.revision, { ...content, lessons });
+                                courses.reload();
+                              }, "Không xóa được bài tập. Hãy tải lại khóa học và thử lại.");
+                            }}>Xóa bài tập</Button>
+                        )}
                       </Stack>
                     ))}
                   </Stack>
