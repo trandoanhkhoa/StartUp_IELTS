@@ -141,10 +141,10 @@ function ClassWork({ classId, manager = false, adminView = false }) {
           {classroom && (
             <Stack spacing={1.25}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-                <Typography component="h2" variant="h5" fontWeight={850}>Bài tập</Typography>
+                <Typography component="h2" variant="h5" fontWeight={850}>{manager ? "Bài tập" : "Bài tập giao riêng cho lớp"}</Typography>
                 {canEdit && <Button variant="contained" onClick={() => setDialog({ type: "assignment" })}>Giao bài</Button>}
               </Stack>
-              {!work.loading && !assignments.length && <Typography color="text.secondary">Chưa có bài tập.</Typography>}
+              {!work.loading && !work.error && !assignments.length && <Typography color="text.secondary">{manager ? "Chưa có bài tập." : "Chưa có bài tập giao riêng cho lớp."}</Typography>}
               {assignments.map((item) => manager ? (
                 <Accordion key={item.id} variant="outlined" disableGutters>
                   <AccordionSummary expandIcon={<ExpandMoreRounded />}>
