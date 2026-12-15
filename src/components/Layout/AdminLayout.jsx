@@ -1,3 +1,4 @@
+import AssignmentOutlined from "@mui/icons-material/AssignmentOutlined";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/api/AuthContext.jsx";
@@ -55,6 +56,7 @@ const navigation = [
   },
   { name: "Thiết kế khóa học", href: "/admin-course/design", icon: <EditIcon /> },
   { name: "Giáo viên", href: "/admin-teachers", icon: <GroupIcon /> },
+  { name: "Kiểm tra đầu vào", href: "/admin-placement-tests", icon: <AssignmentOutlined /> },
   { name: "Học sinh", href: "/admin-students", icon: <GroupIcon /> },
   {
     name: "Tài liệu",

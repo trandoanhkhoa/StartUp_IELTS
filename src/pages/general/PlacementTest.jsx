@@ -1,3 +1,4 @@
+import api from "@/api/axiosClient";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, Container, FormControlLabel, LinearProgress, Paper, Radio, RadioGroup, Stack, TextField, Typography } from "@mui/material";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
@@ -25,6 +26,32 @@ const duration = 70 * 60;
 const questionCount = sections.flatMap(({ groups = [] }) => groups.flatMap(({ questions }) => questions)).length;
 const wordCount = (value = "") => value.trim().split(/\s+/).filter(Boolean).length;
 const clockLabel = (seconds) => [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
+
+function SaveResult({ name, scores, suggestion, essays }) {
+  const [submission] = useState(() => ({
+    id: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0"))
+      .join("").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"),
+    name: name.trim(), scores, suggestion, essays,
+  }));
+  const [status, setStatus] = useState("saving");
+  useEffect(() => {
+    if (status !== "saving") return;
+    let active = true;
+    api.post("/placement-tests", submission).then(
+      () => active && setStatus("saved"),
+      () => active && setStatus("failed"),
+    );
+    return () => { active = false; };
+  }, [submission, status]);
+
+  if (status === "saved") return <Alert severity="success">Đã lưu kết quả cho giáo viên và quản trị viên.</Alert>;
+  if (status === "failed") return (
+    <Alert severity="error" action={<Button onClick={() => setStatus("saving")}>Thử lại</Button>}>
+      Chưa xác nhận được kết quả đã lưu. Hãy thử lại hoặc tải phiếu trước khi rời trang.
+    </Alert>
+  );
+  return <Alert severity="info">Đang lưu kết quả…</Alert>;
+}
 
 export default function PlacementTest() {
   const [name, setName] = useState("");
@@ -126,6 +153,7 @@ export default function PlacementTest() {
               </Stack>
               <Typography color="text.secondary" sx={{ mb: 2.5 }}>Chuẩn bị tai nghe và bật âm thanh. Đồng hồ bắt đầu khi bạn vào bài. Khi hết giờ, hệ thống tự nộp bài.</Typography>
               <TextField fullWidth required label="Họ và tên" value={name} onChange={(event) => setName(event.target.value)} slotProps={{ htmlInput: { maxLength: 120, autoComplete: "name" } }} />
+              <Typography variant="body2" color="text.secondary" mt={1}>Sau khi hoàn thành, họ tên, điểm và bài viết sẽ được lưu để giáo viên và quản trị viên xem.</Typography>
               <Button fullWidth type="submit" variant="contained" size="large" disabled={!name.trim()} sx={{ mt: 2 }}>Bắt đầu làm bài</Button>
             </Paper>
           </Box>
@@ -217,6 +245,7 @@ export default function PlacementTest() {
             <Stack gap={2}>
               <Typography component="h1" variant="h4" fontWeight={800}>Kết quả kiểm tra đầu vào</Typography>
               <Typography color="text.secondary">{name.trim()}{remaining === 0 && " · Đã hết giờ"}</Typography>
+              <SaveResult name={name} scores={scores} suggestion={suggestion} essays={essays} />
               <Typography variant="h3" fontWeight={850}>{total}/{scoredQuestions}</Typography>
               <Stack component="ul" gap={0.5} sx={{ m: 0, pl: 2.5 }}>
                 {scores.map(({ title, correct, total, available }) => (

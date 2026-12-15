@@ -1,3 +1,4 @@
+import PlacementResults from "@/pages/general/PlacementResults";
 import PlacementTest from "@/pages/general/PlacementTest.jsx";
 import Login from "@/pages/general/login.jsx";
 import Register from "@/pages/general/register.jsx";
@@ -42,6 +43,8 @@ import AdminAddWriting from "@/pages/admin/writings/addwriting.jsx";
 import page403 from "@/pages/general/page403.jsx";
 
 export const publicRoutes = [
+  { path: "/teacher-placement-tests", component: PlacementResults, layout: TeacherLayout, roles: ["teacher", "admin"] },
+  { path: "/admin-placement-tests", component: PlacementResults, layout: AdminLayout, roles: ["admin"] },
   { path: "/placement-test", component: PlacementTest, layout: null },
   { path: "/", component: Home, layout: null },
   { path: "/login", component: Login, layout: null },
