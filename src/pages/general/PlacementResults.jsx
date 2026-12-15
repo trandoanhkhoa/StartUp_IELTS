@@ -6,7 +6,7 @@ import { writingTasks } from "./placementContent";
 
 const pageSize = 10;
 
-function Attempt({ name, submittedAt, scores, suggestion, essays }) {
+function Attempt({ name, phone, email, submittedAt, scores, suggestion, essays }) {
   const available = scores.filter(s => s.available);
   const sum = key => available.reduce((total, score) => total + score[key], 0);
   return (
@@ -22,6 +22,10 @@ function Attempt({ name, submittedAt, scores, suggestion, essays }) {
         </Box>
       </AccordionSummary>
       <AccordionDetails sx={{ overflowWrap: "anywhere" }}>
+        <Box mb={2}>
+          <Typography>Số điện thoại · {phone || "Chưa cung cấp"}</Typography>
+          <Typography>Email · {email || "Chưa cung cấp"}</Typography>
+        </Box>
         {scores.map(({ title, available, correct, total }, i) => (
           <Typography key={i}>{title} · {available ? correct + "/" + total : "Cần kiểm tra lại âm thanh"}</Typography>
         ))}
