@@ -4,6 +4,8 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import api from "@/api/axiosClient";
 import { writingTasks } from "./placementContent";
 
+const pageSize = 10;
+
 function Attempt({ name, submittedAt, scores, suggestion, essays }) {
   const available = scores.filter(s => s.available);
   const sum = key => available.reduce((total, score) => total + score[key], 0);
@@ -67,18 +69,21 @@ export default function PlacementResults() {
     <Stack gap={2} sx={{ maxWidth: 980, mx: "auto", p: { xs: 2, md: 4 } }}>
       <Typography variant="h5" fontWeight={800}>Kết quả kiểm tra đầu vào</Typography>
       <Typography color="text.secondary">Chọn một lượt nộp để xem điểm từng phần và bài viết. Họ tên do học viên tự nhập.</Typography>
-      <TextField size="small" label="Tìm theo họ tên" value={query.search} onChange={e => load(e.target.value, 1)} />
+      <TextField size="small" label="Tìm theo họ tên" placeholder="Ví dụ Vy Nguyen" helperText="Tìm trong tất cả bài nộp, không cần gõ dấu hoặc đúng thứ tự họ tên." value={query.search} onChange={e => load(e.target.value, 1)} />
+      <Typography variant="subtitle1" fontWeight={700}>
+        {query.search.trim() ? "Kết quả tìm kiếm · Mới nhất trước" : query.page === 1 ? "10 bài nộp gần nhất" : "Bài nộp trước đó"}
+      </Typography>
       {error ? (
         <Alert severity="error" action={<Button onClick={() => load(query.search, query.page)}>Thử lại</Button>}>Không tải được kết quả.</Alert>
       ) : !rows ? <LinearProgress /> : (
         <>
-          {!rows.length && <Alert severity="info">Không tìm thấy bài nộp.</Alert>}
-          <Box>{rows.slice(0, 20).map((row, i) => <Attempt key={i} {...row} />)}</Box>
-          {(query.page > 1 || rows.length > 20) && (
+          {!rows.length && <Alert severity="info">{query.search.trim() ? "Không tìm thấy bài nộp phù hợp." : "Chưa có bài nộp."}</Alert>}
+          <Box>{rows.slice(0, pageSize).map((row, i) => <Attempt key={i} {...row} />)}</Box>
+          {(query.page > 1 || rows.length > pageSize) && (
             <Stack direction="row" alignItems="center" justifyContent="center" gap={2}>
               <Button disabled={query.page === 1} onClick={() => load(query.search, query.page - 1)}>Trước</Button>
               Trang {query.page}
-              <Button disabled={rows.length <= 20} onClick={() => load(query.search, query.page + 1)}>Sau</Button>
+              <Button disabled={rows.length <= pageSize} onClick={() => load(query.search, query.page + 1)}>Sau</Button>
             </Stack>
           )}
         </>
