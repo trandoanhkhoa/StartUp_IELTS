@@ -4,41 +4,26 @@ import { Alert, Box, Button, Chip, Container, FormControlLabel, LinearProgress, 
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import ScheduleOutlined from "@mui/icons-material/ScheduleOutlined";
 import { Link } from "react-router-dom";
-import { createSections, scorePlacement, writingCriteria, writingTasks } from "./placementContent";
+import { sections } from "./placementSections";
+import { scorePlacement, writingCriteria, writingTasks } from "./placementContent";
 
-const sections = createSections({
-    title: "Bicycle sharing in Alderford",
-    passage: [
-      "When the town of Alderford introduced a bicycle-sharing scheme, planners expected commuters to be its main users. The first six months told a different story. Most journeys took place at weekends, and stations near the river were busier than those near the railway station. Interviews suggested that many residents saw the bicycles as a way to explore the town, while commuters worried that they might not find a bicycle when they needed one.",
-      "In response, the town began moving bicycles to transport hubs before the morning rush. It also added a feature showing how many bicycles were available at each station. Weekday journeys rose in the following months. However, the changes took effect just as the weather improved and a new cycle lane opened. The researchers therefore warned against attributing the increase to any single change.",
-      "The evaluation also highlighted a limitation in the data. The scheme counted every trip, but it did not record how riders would otherwise have travelled. A trip that replaces a car journey has a different effect on traffic from one that replaces walking. The council now plans to ask a sample of riders about their previous travel habits before deciding whether the scheme should expand.",
-    ],
-    questions: [
-      ["Who did planners originally expect to use the scheme most?", ["Visitors", "Commuters", "Schoolchildren", "Weekend cyclists"], 1],
-      ["What discouraged some commuters?", ["A lack of cycle lanes by the river", "The cost of a journey", "Uncertainty about bicycle availability", "The location of weekend events"], 2],
-      ["What did the new feature tell riders?", ["How many bicycles were at each station", "How busy the roads were", "How much rain to expect", "Which route was shortest"], 0],
-      ["Why were the researchers cautious about the rise in weekday journeys?", ["The total was never measured.", "Weekend journeys had stopped.", "The stations were closed in the mornings.", "Several changes coincided with the rise."], 3],
-      ["Which information was missing from the trip totals?", ["The number of stations", "How riders would have travelled otherwise", "The time of each rush hour", "The location of the new cycle lane"], 1],
-      ["What is the main purpose of the final paragraph?", ["To announce that the scheme will expand", "To explain how the bicycles are maintained", "To show why the council needs more information", "To compare the cost of two transport systems"], 2],
-    ],
-});
 const duration = 70 * 60;
 const questionCount = sections.flatMap(({ groups = [] }) => groups.flatMap(({ questions }) => questions)).length;
 const wordCount = (value = "") => value.trim().split(/\s+/).filter(Boolean).length;
 const clockLabel = (seconds) => [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
 
-function SaveResult({ name, phone, email, scores, suggestion, essays }) {
+function SaveResult({ name, phone, email, answers, scores, suggestion, essays }) {
   const [submission] = useState(() => ({
     id: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0"))
       .join("").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5"),
-    name: name.trim(), phone, email: email.trim(), scores, suggestion, essays,
+    name: name.trim(), phone, email: email.trim(), answers, scores, suggestion, essays,
   }));
   const [status, setStatus] = useState("saving");
   useEffect(() => {
     if (status !== "saving") return;
     let active = true;
-    api.post("/placement-tests", submission).then(
-      () => active && setStatus("saved"),
+    api.post("/placement-tests/complete", submission).then(
+      ({ data }) => active && setStatus(data?.id === submission.id ? "saved" : "failed"),
       () => active && setStatus("failed"),
     );
     return () => { active = false; };
@@ -169,7 +154,7 @@ export default function PlacementTest() {
                 value={email} onChange={event => setEmail(event.target.value)}
                 slotProps={{ htmlInput: { maxLength: 254 } }} sx={{ mt: 2 }}
               />
-              <Typography variant="body2" color="text.secondary" mt={1}>Sau khi hoàn thành, họ tên, số điện thoại, email, điểm và bài viết sẽ được lưu để giáo viên và quản trị viên xem.</Typography>
+              <Typography variant="body2" color="text.secondary" mt={1}>Sau khi hoàn thành, họ tên, số điện thoại, email, điểm, câu trả lời và bài viết sẽ được lưu để giáo viên và quản trị viên xem.</Typography>
               <Button fullWidth type="submit" variant="contained" size="large" disabled={!name.trim() || !validPhone || !email.trim()} sx={{ mt: 2 }}>Bắt đầu làm bài</Button>
             </Paper>
           </Box>
@@ -261,7 +246,7 @@ export default function PlacementTest() {
             <Stack gap={2}>
               <Typography component="h1" variant="h4" fontWeight={800}>Kết quả kiểm tra đầu vào</Typography>
               <Typography color="text.secondary">{name.trim()}{remaining === 0 && " · Đã hết giờ"}</Typography>
-              <SaveResult name={name} phone={normalizedPhone} email={email} scores={scores} suggestion={suggestion} essays={essays} />
+              <SaveResult answers={answers} name={name} phone={normalizedPhone} email={email} scores={scores} suggestion={suggestion} essays={essays} />
               <Typography variant="h3" fontWeight={850}>{total}/{scoredQuestions}</Typography>
               <Stack component="ul" gap={0.5} sx={{ m: 0, pl: 2.5 }}>
                 {scores.map(({ title, correct, total, available }) => (
