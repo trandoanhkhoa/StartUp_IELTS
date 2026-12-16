@@ -65,11 +65,6 @@ export const navigation = [
         href: "/writingtest",
         icon: <DescriptionRoundedIcon />,
       },
-      {
-        name: "Lịch sử",
-        href: "/history",
-        icon: <HistoryRoundedIcon />,
-      },
     ],
   },
 
@@ -111,6 +106,11 @@ export const navigation = [
     name: "Từ vựng",
     href: "/vocabulary",
     icon: <BookmarksIcon />,
+  },
+  {
+    name: "Lịch sử",
+    href: "/history",
+    icon: <HistoryRoundedIcon />,
   },
 ];
 
@@ -206,7 +206,6 @@ export default function AppLayout({ children }) {
   const activeWriting = [
     "/writing",
     "/writingtest",
-    "/history",
   ].some((path) => location.pathname === path);
 
   const activeListening = [
