@@ -45,8 +45,9 @@ function AccountList({ role }) {
     (status === "all" || item.active === (status === "active")));
   const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
   const start = currentPage * pageSize;
-  const rows = teacher ? visible.slice(start, start + pageSize) : visible;
-  const tableLabel = teacher ? "Danh sách giáo viên" : "Danh sách học sinh";
+  const rows = visible.slice(start, start + pageSize);
+  const accountLabel = teacher ? "giáo viên" : "học sinh";
+  const tableLabel = `Danh sách ${accountLabel}`;
 
   return (
     <AdminPage title={teacher ? "Giáo viên" : "Học sinh"} action={teacher &&
@@ -66,10 +67,10 @@ function AccountList({ role }) {
       {visible.length > 0 && (
         <Paper variant="outlined" sx={{ minWidth: 0, overflow: "hidden" }}>
         <TableContainer aria-label={tableLabel} tabIndex={0}>
-          <Table size="small" aria-label={tableLabel} sx={{ minWidth: teacher ? 650 : 560 }}>
+          <Table size="small" aria-label={tableLabel} sx={{ minWidth: 650 }}>
             <TableHead sx={{ bgcolor: "action.hover" }}>
               <TableRow sx={{ "& th": { fontWeight: 800 } }}>
-                {teacher && <TableCell width={48}>STT</TableCell>}
+                <TableCell width={48}>STT</TableCell>
                 <TableCell>Họ tên</TableCell>
                 <TableCell>Email</TableCell>
                 <TableCell>Trạng thái</TableCell>
@@ -79,7 +80,7 @@ function AccountList({ role }) {
             <TableBody>
               {rows.map((item, index) => (
                 <TableRow key={item.id} hover>
-                  {teacher && <TableCell sx={{ color: "text.secondary" }}>{start + index + 1}</TableCell>}
+                  <TableCell sx={{ color: "text.secondary" }}>{start + index + 1}</TableCell>
                   <TableCell component="th" scope="row" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
                     {item.name || item.email}
                   </TableCell>
@@ -94,7 +95,6 @@ function AccountList({ role }) {
             </TableBody>
           </Table>
         </TableContainer>
-        {teacher && (
           <TablePagination
             component="div"
             count={visible.length}
@@ -102,13 +102,12 @@ function AccountList({ role }) {
             rowsPerPage={pageSize}
             rowsPerPageOptions={[10, 20, 50]}
             labelRowsPerPage="Số dòng mỗi trang"
-            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count} giáo viên`}
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count} ${accountLabel}`}
             getItemAriaLabel={(type) => type === "next" ? "Trang sau" : "Trang trước"}
             onPageChange={(_, nextPage) => setPage(nextPage)}
             onRowsPerPageChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}
             sx={{ "& .MuiTablePagination-toolbar": { flexWrap: "wrap", justifyContent: "flex-end", px: 1 } }}
           />
-        )}
         </Paper>
       )}
       {creating && <TeacherForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); result.reload(); }} />}
