@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  TextField, Typography,
+  TablePagination, TextField, Typography,
 } from "@mui/material";
 import { useAuth } from "@/api/AuthContext.jsx";
 import { adminLmsApi } from "@/api/adminLmsApi.js";
@@ -38,16 +38,24 @@ function AccountList({ role }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const match = query.trim().toLowerCase();
   const visible = result.data.filter((item) => `${item.name ?? ""} ${item.email}`.toLowerCase().includes(match) &&
     (status === "all" || item.active === (status === "active")));
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
+  const start = currentPage * pageSize;
+  const rows = teacher ? visible.slice(start, start + pageSize) : visible;
+  const tableLabel = teacher ? "Danh sách giáo viên" : "Danh sách học sinh";
 
   return (
     <AdminPage title={teacher ? "Giáo viên" : "Học sinh"} action={teacher &&
       <Button variant="contained" onClick={() => setCreating(true)}>Tạo tài khoản giáo viên</Button>}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-        <TextField label="Tìm theo tên hoặc email" value={query} onChange={(event) => setQuery(event.target.value)} fullWidth />
-        <TextField select label="Trạng thái" value={status} onChange={(event) => setStatus(event.target.value)} sx={{ minWidth: 180 }}>
+        <TextField label="Tìm theo tên hoặc email" value={query} fullWidth
+          onChange={(event) => { setQuery(event.target.value); setPage(0); }} />
+        <TextField select label="Trạng thái" value={status} sx={{ minWidth: 180 }}
+          onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
           <MenuItem value="all">Tất cả</MenuItem>
           <MenuItem value="active">Đang hoạt động</MenuItem>
           <MenuItem value="disabled">Đã vô hiệu hóa</MenuItem>
@@ -55,30 +63,13 @@ function AccountList({ role }) {
       </Stack>
       <AdminLoadState result={result} message="Không tải được danh sách tài khoản." />
       {!result.loading && !result.error && !visible.length && <Typography>Không có tài khoản phù hợp.</Typography>}
-      {teacher ? (
-        <Stack spacing={1.25}>
-          {visible.map((item) => (
-            <Card key={item.id} variant="outlined" sx={{ borderRadius: 3 }}>
-              <CardContent>
-                <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
-                  <Box sx={{ overflowWrap: "anywhere" }}>
-                    <Typography fontWeight={800}>{item.name || item.email}</Typography>
-                    <Typography variant="body2" color="text.secondary">{item.email}</Typography>
-                  </Box>
-                  <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
-                    <AccountStatus active={item.active} />
-                    <Button component={Link} to={`/admin-detailteacher?id=${item.id}`}>Hồ sơ</Button>
-                  </Stack>
-                </Stack>
-              </CardContent>
-            </Card>
-          ))}
-        </Stack>
-      ) : visible.length > 0 && (
-        <TableContainer component={Paper} variant="outlined" aria-label="Danh sách học sinh" tabIndex={0}>
-          <Table size="small" aria-label="Danh sách học sinh" sx={{ minWidth: 560 }}>
+      {visible.length > 0 && (
+        <Paper variant="outlined" sx={{ minWidth: 0, overflow: "hidden" }}>
+        <TableContainer aria-label={tableLabel} tabIndex={0}>
+          <Table size="small" aria-label={tableLabel} sx={{ minWidth: teacher ? 650 : 560 }}>
             <TableHead sx={{ bgcolor: "action.hover" }}>
               <TableRow sx={{ "& th": { fontWeight: 800 } }}>
+                {teacher && <TableCell width={48}>STT</TableCell>}
                 <TableCell>Họ tên</TableCell>
                 <TableCell>Email</TableCell>
                 <TableCell>Trạng thái</TableCell>
@@ -86,15 +77,16 @@ function AccountList({ role }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {visible.map((item) => (
+              {rows.map((item, index) => (
                 <TableRow key={item.id} hover>
+                  {teacher && <TableCell sx={{ color: "text.secondary" }}>{start + index + 1}</TableCell>}
                   <TableCell component="th" scope="row" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
                     {item.name || item.email}
                   </TableCell>
                   <TableCell sx={{ overflowWrap: "anywhere" }}>{item.email}</TableCell>
                   <TableCell><AccountStatus active={item.active} /></TableCell>
                   <TableCell align="right">
-                    <Button component={Link} size="small" to={`/admin-detailstudent?id=${item.id}`}
+                    <Button component={Link} size="small" to={`/admin-detail${teacher ? "teacher" : "student"}?id=${item.id}`}
                       aria-label={`Hồ sơ ${item.name || item.email}`} sx={{ whiteSpace: "nowrap" }}>Hồ sơ</Button>
                   </TableCell>
                 </TableRow>
@@ -102,6 +94,22 @@ function AccountList({ role }) {
             </TableBody>
           </Table>
         </TableContainer>
+        {teacher && (
+          <TablePagination
+            component="div"
+            count={visible.length}
+            page={currentPage}
+            rowsPerPage={pageSize}
+            rowsPerPageOptions={[10, 20, 50]}
+            labelRowsPerPage="Số dòng mỗi trang"
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count} giáo viên`}
+            getItemAriaLabel={(type) => type === "next" ? "Trang sau" : "Trang trước"}
+            onPageChange={(_, nextPage) => setPage(nextPage)}
+            onRowsPerPageChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}
+            sx={{ "& .MuiTablePagination-toolbar": { flexWrap: "wrap", justifyContent: "flex-end", px: 1 } }}
+          />
+        )}
+        </Paper>
       )}
       {creating && <TeacherForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); result.reload(); }} />}
     </AdminPage>
